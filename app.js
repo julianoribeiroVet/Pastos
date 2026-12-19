@@ -35,7 +35,7 @@ const OPS = {
   categoria: { nome: 'Mudar categoria', curto: 'Mudança de categoria', tipo: 'categoria', data: 'Data da mudança', pc: 1, exp: 'Passa animais para outra categoria no mesmo pasto.' },
 };
 const VER = { rebanho: 'Rebanho por categoria', permanencias: 'Histórico dos pastos (entrada e saída)', livro: 'Livro de movimentos de todos', lotacao: 'UA e lotação (UA/ha)', avisos: 'Avisos e próximos pastos a liberar' };
-const SO_PC = { saldo: 'Saldo inicial', categoria: 'Mudar categoria', cadastrar: 'Cadastrar pasto e categoria', corrigir: 'Editar e excluir movimentos' };
+const SO_PC = { saldo: 'Saldo inicial', categoria: 'Mudar categoria', cadastrar: 'Cadastrar retiro e pasto', cadcat: 'Incluir, editar e excluir categoria', corrigir: 'Editar e excluir movimentos' };
 const PADRAO = { Campo: [...Object.keys(VER).filter(v => v !== 'livro'), 'pastos', 'nascimento', 'morte', 'refugo', 'ajuste'], 'Escritório': [...Object.keys(VER), ...Object.keys(OPS), 'cadastrar', 'corrigir'], Administrador: [] };
 const SIT = { ocupado: 'Ocupado', descanso: 'Em descanso', pronto: 'Pronto', vedado: 'Vedado' };
 
@@ -55,7 +55,7 @@ const dados = () => {
 };
 // O que a pessoa pode ver e fazer, conforme o acesso dela. O banco confere de novo cada lançamento.
 const papel = () => G.perfil?.papel || 'Campo', admin = () => papel() === 'Administrador', tem = p => admin() || !!G.perfil?.permissoes?.includes(p);
-const pode = op => tem(op) && (!OPS[op].pc || computador()), podeCad = () => computador() && tem('cadastrar'), podeCorrigir = () => computador() && tem('corrigir'), criaRetiro = () => podeCad() && (admin() || G.perfil?.todos);
+const pode = op => tem(op) && (!OPS[op].pc || computador()), podeCad = () => computador() && tem('cadastrar'), podeCat = () => computador() && tem('cadcat'), podeCorrigir = () => computador() && tem('corrigir'), criaRetiro = () => podeCad() && (admin() || G.perfil?.todos);
 const ENTRA = ['nascimento', 'refugo', 'entconf'], SAI = ['morte', 'venda', 'confinamento'], ENTSAI = [...ENTRA, ...SAI];
 const ret = (d, id) => d.retiros.find(r => r.id === id)?.nome ?? 'Sem retiro';
 const pas = (d, id) => { const p = d.pastos.find(x => x.id === id), f = !p && d.destinos.find(x => x.id === id); return p ? p.nome : f ? `${f.nome} (${f.retiroNome})` : 'outro retiro'; };
@@ -99,7 +99,7 @@ function desenha() {
   if (sel.dataset.h !== html) { sel.innerHTML = html; sel.dataset.h = html; }
   sel.value = ui.retiro;
   faixa();
-  const cad = podeCad(), some = { rebanho: !tem('rebanho'), permanencias: !tem('permanencias'), cadastros: !cad };
+  const cad = podeCad() || podeCat(), some = { rebanho: !tem('rebanho'), permanencias: !tem('permanencias'), cadastros: !cad };
   if (ui.tela === 'livro') ui.tela = 'mov';
   if (some[ui.tela]) ui.tela = 'mapa';
   for (const t in some) $('lado').querySelector(`[data-t=${t}]`).hidden = some[t];
@@ -189,7 +189,7 @@ function cadastros(d) {
   return `<div class="cad" style="padding-top:22px">${pc ? '' : '<p class="prev">Retiros, pastos e categorias são cadastrados no computador. No celular só se editam as quantidades.</p>'}
   <section><div class="cab"><h2>Retiros</h2>${criaRetiro() ? novo('retiros', 'Novo retiro') : ''}</div>${d.retiros.length ? `<table><thead><tr><th>Retiro</th><th class="r">Pastos</th><th class="r">Área (ha)</th>${pc ? '<th></th>' : ''}</tr></thead><tbody>${d.retiros.map(x => { const L = d.pastos.filter(p => p.retiro === x.id); return `<tr><td><b>${esc(x.nome)}</b></td><td class="r">${L.length}</td><td class="r">${num(L.reduce((a, p) => a + (+p.area || 0), 0), 1)}</td>${bt('retiros', x.id)}</tr>`; }).join('')}</tbody></table>` : '<p class="sub">Nenhum retiro cadastrado.</p>'}</section>
   <section><div class="cab"><h2>Pastos</h2>${pc ? '<button class="b" data-a="colar">Colar da planilha</button>' : ''}${novo('pastos', 'Novo pasto')}</div>${d.pastos.length ? `<table class="stack"><thead><tr><th>Retiro</th><th>Pasto</th><th class="r">Área (ha)</th><th>Capim</th><th class="r">Descanso mínimo</th><th class="r">Ocupação máxima</th><th class="r">Lotação máxima</th>${pc ? '<th></th>' : ''}</tr></thead><tbody>${d.retiros.flatMap(x => d.pastos.filter(p => p.retiro === x.id)).map(p => `<tr><td>${esc(ret(d, p.retiro))}</td><td><b>${esc(p.nome)}</b>${p.vedado ? ' (vedado)' : ''}</td><td class="r">${num(p.area, 1)}</td><td>${esc(p.capim)}</td><td class="r">${dias(p.descansoMin || 0)}</td><td class="r">${p.ocupMax ? dias(p.ocupMax) : 'sem limite'}</td><td class="r">${p.lotMax ? num(p.lotMax, 2) + ' UA/ha' : 'sem limite'}</td>${bt('pastos', p.id)}</tr>`).join('')}</tbody></table>` : '<p class="sub">Nenhum pasto cadastrado.</p>'}</section>
-  <section><div class="cab"><h2>Categorias de animal</h2>${novo('categorias', 'Nova categoria')}</div><table><thead><tr><th>Categoria</th><th class="r">UA por cabeça</th>${pc ? '<th></th>' : ''}</tr></thead><tbody>${d.categorias.map(c => `<tr><td><b>${esc(c.nome)}</b>${c.oculta ? ' <span class="sub">(fora de uso)</span>' : ''}</td><td class="r">${num(c.ua, 2)}</td>${pc ? `<td><div class="linhas" style="justify-content:flex-end"><button class="b s" data-a="cad" data-t="categorias" data-v="${esc(c.id)}" aria-label="Editar ${esc(c.nome)}">Editar</button><button class="b s x" data-a="excluiCat" data-v="${esc(c.id)}" aria-label="Excluir ${esc(c.nome)}">Excluir</button></div></td>` : ''}</tr>`).join('')}</tbody></table><p class="sub" style="margin-top:10px">1 UA = 450 kg de peso vivo. Os fatores são valores de referência: ajuste ao peso médio do seu rebanho (peso dividido por 450).</p></section>
+  <section><div class="cab"><h2>Categorias de animal</h2>${podeCat() ? '<button class="b p" data-a="cad" data-t="categorias">Nova categoria</button>' : ''}</div>${podeCat() ? '' : '<p class="sub" style="margin-bottom:10px">Só o Administrador, ou quem ele autorizar, inclui ou exclui categoria.</p>'}<table><thead><tr><th>Categoria</th><th class="r">UA por cabeça</th>${podeCat() ? '<th></th>' : ''}</tr></thead><tbody>${d.categorias.map(c => `<tr><td><b>${esc(c.nome)}</b>${c.oculta ? ' <span class="sub">(fora de uso)</span>' : ''}</td><td class="r">${num(c.ua, 2)}</td>${podeCat() ? `<td><div class="linhas" style="justify-content:flex-end"><button class="b s" data-a="cad" data-t="categorias" data-v="${esc(c.id)}" aria-label="Editar ${esc(c.nome)}">Editar</button><button class="b s x" data-a="excluiCat" data-v="${esc(c.id)}" aria-label="Excluir ${esc(c.nome)}">Excluir</button></div></td>` : ''}</tr>`).join('')}</tbody></table><p class="sub" style="margin-top:10px">1 UA = 450 kg de peso vivo. Os fatores são valores de referência: ajuste ao peso médio do seu rebanho (peso dividido por 450).</p></section>
 </div>`;
 }
 
@@ -379,7 +379,7 @@ async function salvaCad(F) {
   try { await gravar(t, o); gravando = false; dlg.close(); desenha(); avisa('Cadastro salvo.' + semEnvio()); } catch (e) { gravando = false; if (er.isConnected) { er.textContent = falha(e); $('bSalvar').disabled = false; } else avisa(falha(e)); }
 }
 function excluiCat(id) {
-  const d = dados(), x = d.categorias.find(c => c.id === id); if (!x || gravando) return;
+  const d = dados(), x = d.categorias.find(c => c.id === id); if (!x || gravando || !podeCat()) return;
   const { pendente, ...c } = x, poe = o => gravar('categorias', { ...c, ...o });
   if (d.movs.some(m => usaCat(m, id))) {
     const t = `${x.nome} já tem movimentos lançados. Para não perder o histórico, ela não pode ser excluída.`;

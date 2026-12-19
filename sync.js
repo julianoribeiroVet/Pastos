@@ -116,7 +116,7 @@
       perfil: async () => { await N.sessao(); return c(u()); },
       async enviar(t, o) {
         await N.sessao();
-        const op = t === 'movs' ? raiz.Manejo.operacao(o, retiroDe) : t === 'config' ? '' : 'cadastrar', i0 = t === 'movs' && B.movs.find(x => x.id === o.id);
+        const op = t === 'movs' ? raiz.Manejo.operacao(o, retiroDe) : t === 'config' ? '' : t === 'categorias' ? 'cadcat' : 'cadastrar', i0 = t === 'movs' && B.movs.find(x => x.id === o.id);
         if (u().papel !== 'Administrador' && (!tem(op) && !(i0 && tem('corrigir')) || (i0 && i0.criadoPor !== eu.id && !tem('corrigir')) || (t === 'movs' && ((o.origem && !vePasto(o.origem)) || (o.destino && !vePasto(o.destino) && op !== 'retiros'))) || (t === 'pastos' && !ve(o.retiro)))) throw new Falha({ tipo: 'recusa', texto: 'Seu acesso não permite este lançamento.' });
         if (t === 'config') { B.config = c(o); return; }
         const i = B[t].findIndex(x => x.id === o.id), n = c({ ...o, autor: i < 0 ? u().nome : B[t][i].autor, criadoPor: i < 0 ? eu.id : B[t][i].criadoPor });

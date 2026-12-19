@@ -12,7 +12,7 @@ Só o Administrador libera, em Configurações. Cada acesso tem os retiros e as 
 
 - **Ver:** rebanho, histórico dos pastos, livro de movimentos, UA e lotação, avisos.
 - **Lançar (celular e computador):** Movimentação de pastos, Movimentar de Retiros, nascimento, refugo de cocho, volta do confinamento, morte, venda, confinamento, corrigir quantidade.
-- **Só no computador:** saldo inicial, mudar categoria, cadastros, editar e excluir movimentos.
+- **Só no computador:** saldo inicial, mudar categoria, cadastrar retiro e pasto, incluir e excluir categoria (só o Administrador, salvo autorização), editar e excluir movimentos.
 
 Retiros e lançamentos são travados no banco. As permissões de ver escolhem o que a tela mostra.
 
