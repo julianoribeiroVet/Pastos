@@ -17,8 +17,10 @@
   // Altura de entrada e saída em pastejo rotacionado (cm), publicações da Embrapa.
   const CAPINS = {
     'Marandu': [35, 20], 'Piatã': [35, 20], 'Xaraés': [45, 20], 'Decumbens': [30, 15],
-    'Humidicola': [20, 10], 'Mombaça': [90, 40], 'Zuri': [70, 35], 'Outro': null,
+    'Humidicola': [20, 10], 'Mombaça': [90, 40], 'Zuri': [70, 35], 'Andropogon': [50, 27], 'Outro': null,
   };
+  // De onde vem a altura, quando não é da Embrapa
+  const FONTE = { 'Andropogon': 'UFV, cultivar Planaltina' };
 
   const ENTRADAS = ['Nascimento', 'Refugo de cocho', 'Confinamento', 'Saldo inicial'];
   const SAIDAS = ['Morte', 'Venda', 'Confinamento'];
@@ -265,6 +267,6 @@
     return { retiros, pastos, movs, categorias: CATEGORIAS.map(c => ({ ...c })) };
   }
 
-  const M = { dia, iso, soma, uaDe, calcular, permanencias, validar, novosErros, sugestoes, exemplo, CATEGORIAS, CAPINS, ENTRADAS, SAIDAS, AJUSTES, MOTIVO, operacao };
+  const M = { dia, iso, soma, uaDe, calcular, permanencias, validar, novosErros, sugestoes, exemplo, CATEGORIAS, CAPINS, FONTE, ENTRADAS, SAIDAS, AJUSTES, MOTIVO, operacao };
   if (typeof module !== 'undefined' && module.exports) module.exports = M; else raiz.Manejo = M;
 })(typeof self !== 'undefined' ? self : globalThis);
