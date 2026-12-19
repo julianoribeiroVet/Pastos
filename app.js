@@ -45,9 +45,12 @@ const ui = { tela: 'mapa', retiro: '', sit: '', posicao: '', perm: 'todas', cat:
 let form = null;   // lançamento aberto
 let aberto = null; // pasto aberto
 
+const usaCat = (m, id) => id in m.itens || m.para === id;
 const dados = () => {
   const d = G.dados(), mapa = new Map(M.CATEGORIAS.map(c => [c.id, c]));
   d.categorias.forEach(c => mapa.set(c.id, { ...mapa.get(c.id), ...c }));
+  // excluída some; mas se um movimento feito sem sinal ainda usa, continua aparecendo como fora de uso
+  for (const c of [...mapa.values()]) if (c.excluido) { if (d.movs.some(m => usaCat(m, c.id))) mapa.set(c.id, { ...c, oculta: true }); else mapa.delete(c.id); }
   return { config: d.config, destinos: d.destinos, retiros: d.retiros.sort(ordena), pastos: d.pastos.sort(ordena), movs: d.movs, categorias: [...mapa.values()].sort(ordena) };
 };
 // O que a pessoa pode ver e fazer, conforme o acesso dela. O banco confere de novo cada lançamento.
@@ -183,11 +186,10 @@ function livro(d) {
 
 function cadastros(d) {
   const pc = podeCad(), bt = (t, id) => pc ? `<td><button class="b s" data-a="cad" data-t="${t}" data-v="${esc(id)}">Editar</button></td>` : '', novo = (t, n) => pc ? `<button class="b p" data-a="cad" data-t="${t}">${n}</button>` : '';
-  const usa = id => d.movs.some(m => m.itens[id] || m.para === id);
   return `<div class="cad" style="padding-top:22px">${pc ? '' : '<p class="prev">Retiros, pastos e categorias são cadastrados no computador. No celular só se editam as quantidades.</p>'}
   <section><div class="cab"><h2>Retiros</h2>${criaRetiro() ? novo('retiros', 'Novo retiro') : ''}</div>${d.retiros.length ? `<table><thead><tr><th>Retiro</th><th class="r">Pastos</th><th class="r">Área (ha)</th>${pc ? '<th></th>' : ''}</tr></thead><tbody>${d.retiros.map(x => { const L = d.pastos.filter(p => p.retiro === x.id); return `<tr><td><b>${esc(x.nome)}</b></td><td class="r">${L.length}</td><td class="r">${num(L.reduce((a, p) => a + (+p.area || 0), 0), 1)}</td>${bt('retiros', x.id)}</tr>`; }).join('')}</tbody></table>` : '<p class="sub">Nenhum retiro cadastrado.</p>'}</section>
   <section><div class="cab"><h2>Pastos</h2>${pc ? '<button class="b" data-a="colar">Colar da planilha</button>' : ''}${novo('pastos', 'Novo pasto')}</div>${d.pastos.length ? `<table class="stack"><thead><tr><th>Retiro</th><th>Pasto</th><th class="r">Área (ha)</th><th>Capim</th><th class="r">Descanso mínimo</th><th class="r">Ocupação máxima</th><th class="r">Lotação máxima</th>${pc ? '<th></th>' : ''}</tr></thead><tbody>${d.retiros.flatMap(x => d.pastos.filter(p => p.retiro === x.id)).map(p => `<tr><td>${esc(ret(d, p.retiro))}</td><td><b>${esc(p.nome)}</b>${p.vedado ? ' (vedado)' : ''}</td><td class="r">${num(p.area, 1)}</td><td>${esc(p.capim)}</td><td class="r">${dias(p.descansoMin || 0)}</td><td class="r">${p.ocupMax ? dias(p.ocupMax) : 'sem limite'}</td><td class="r">${p.lotMax ? num(p.lotMax, 2) + ' UA/ha' : 'sem limite'}</td>${bt('pastos', p.id)}</tr>`).join('')}</tbody></table>` : '<p class="sub">Nenhum pasto cadastrado.</p>'}</section>
-  <section><div class="cab"><h2>Categorias de animal</h2>${novo('categorias', 'Nova categoria')}</div><table><thead><tr><th>Categoria</th><th class="r">UA por cabeça</th>${pc ? '<th></th>' : ''}</tr></thead><tbody>${d.categorias.map(c => `<tr><td><b>${esc(c.nome)}</b>${c.oculta ? ' <span class="sub">(fora de uso)</span>' : ''}</td><td class="r">${num(c.ua, 2)}</td>${bt('categorias', c.id)}</tr>`).join('')}</tbody></table><p class="sub" style="margin-top:10px">1 UA = 450 kg de peso vivo. Os fatores são valores de referência: ajuste ao peso médio do seu rebanho (peso dividido por 450).</p></section>
+  <section><div class="cab"><h2>Categorias de animal</h2>${novo('categorias', 'Nova categoria')}</div><table><thead><tr><th>Categoria</th><th class="r">UA por cabeça</th>${pc ? '<th></th>' : ''}</tr></thead><tbody>${d.categorias.map(c => `<tr><td><b>${esc(c.nome)}</b>${c.oculta ? ' <span class="sub">(fora de uso)</span>' : ''}</td><td class="r">${num(c.ua, 2)}</td>${pc ? `<td><div class="linhas" style="justify-content:flex-end"><button class="b s" data-a="cad" data-t="categorias" data-v="${esc(c.id)}" aria-label="Editar ${esc(c.nome)}">Editar</button><button class="b s x" data-a="excluiCat" data-v="${esc(c.id)}" aria-label="Excluir ${esc(c.nome)}">Excluir</button></div></td>` : ''}</tr>`).join('')}</tbody></table><p class="sub" style="margin-top:10px">1 UA = 450 kg de peso vivo. Os fatores são valores de referência: ajuste ao peso médio do seu rebanho (peso dividido por 450).</p></section>
 </div>`;
 }
 
@@ -356,7 +358,7 @@ function abreCad(t, id) {
   <label for="cNome">Nome<input id="cNome" maxlength="60" value="${esc(x.nome)}"></label>
   ${t === 'pastos' ? `<div class="duas">${n('cArea', 'Área (ha)', x.area, '0')}<label for="cCapim">Capim<select id="cCapim">${Object.keys(M.CAPINS).map(c => `<option${(x.capim || 'Marandu') === c ? ' selected' : ''}>${c}</option>`).join('')}</select></label>${n('cDesc', 'Descanso mínimo (dias)', id ? x.descansoMin : 28, '0')}${n('cOcup', 'Ocupação máxima (dias)', x.ocupMax, 'sem limite')}${n('cLot', 'Lotação máxima (UA/ha)', x.lotMax, 'sem limite')}</div><p class="sub">Descanso, ocupação e lotação geram os avisos do mapa. Ajuste conforme o capim e a época do ano.</p><label class="ck" for="cVed"><input type="checkbox" id="cVed"${x.vedado ? ' checked' : ''}>Vedado ou em reforma (não recebe gado)</label>` : ''}
   ${t === 'categorias' ? `${n('cUa', 'UA por cabeça', x.ua, '1')}<p class="sub">Peso médio da categoria dividido por 450 kg.</p>${id ? `<label class="ck" for="cOc"><input type="checkbox" id="cOc"${x.oculta ? ' checked' : ''}>Fora de uso (não aparece em novas entradas)</label>` : ''}` : ''}
-  <p class="err" id="fErr" role="alert"></p><div class="pe">${id && t !== 'categorias' ? '<button type="button" class="b x" data-a="apagaCad">Excluir</button>' : ''}<button class="b p" id="bSalvar">Salvar</button></div></form>`;
+  <p class="err" id="fErr" role="alert"></p><div class="pe">${id ? '<button type="button" class="b x" data-a="apagaCad">Excluir</button>' : ''}<button class="b p" id="bSalvar">Salvar</button></div></form>`;
   abre(); $('cNome').focus();
 }
 const lido = (id, vazio = null) => { const v = $(id).value.trim(); return v === '' ? vazio : Number(v.includes(',') ? v.replace(/\./g, '').replace(',', '.') : v); };
@@ -376,8 +378,22 @@ async function salvaCad(F) {
   gravando = true; $('bSalvar').disabled = true;
   try { await gravar(t, o); gravando = false; dlg.close(); desenha(); avisa('Cadastro salvo.' + semEnvio()); } catch (e) { gravando = false; if (er.isConnected) { er.textContent = falha(e); $('bSalvar').disabled = false; } else avisa(falha(e)); }
 }
+function excluiCat(id) {
+  const d = dados(), x = d.categorias.find(c => c.id === id); if (!x || gravando) return;
+  const { pendente, ...c } = x, poe = o => gravar('categorias', { ...c, ...o });
+  if (d.movs.some(m => usaCat(m, id))) {
+    const t = `${x.nome} já tem movimentos lançados. Para não perder o histórico, ela não pode ser excluída.`;
+    return c.oculta ? confirma('Esta categoria tem histórico', t + ' Ela já está fora de uso e não aparece em novas entradas.', '')
+      : confirma('Esta categoria tem histórico', t + ' Você pode deixá-la fora de uso: ela some das novas entradas e continua no histórico.', 'Deixar fora de uso', async () => { await poe({ oculta: true }); dlg.close(); avisa(x.nome + ' está fora de uso.' + semEnvio()); });
+  }
+  confirma(`Excluir ${x.nome}?`, 'Ela sai do computador e do celular de todos.', 'Excluir', async () => {
+    await poe({ excluido: true }); dlg.close();
+    avisa(x.nome + ' foi excluída.' + semEnvio(), 'Desfazer', async () => { try { await poe({ excluido: false }); } catch (e) { avisa(falha(e)); } desenha(); });
+  });
+}
 function apagaCad() {
   const F = $('fc'), t = F.dataset.t, id = F.dataset.v, d = dados(), x = d[t].find(y => y.id === id);
+  if (t === 'categorias') return excluiCat(id);
   if (t === 'retiros' && d.pastos.some(p => p.retiro === id)) return confirma('Este retiro tem pastos', 'Mova os pastos para outro retiro ou exclua-os antes.', '');
   if (t === 'pastos' && d.movs.some(m => m.origem === id || m.destino === id)) return confirma('Este pasto tem movimentos', 'Para não perder o histórico, ele não pode ser excluído. Se não usa mais, marque como vedado.', '');
   confirma(`Excluir ${x.nome}?`, 'O cadastro sai do computador e do celular.', 'Excluir', async () => { await apagar(t, id); dlg.close(); });
@@ -590,7 +606,7 @@ const AC = {
   editar: v => { const m = dados().movs.find(x => x.id === v); if (!m) return; const op = opDe(dados(), m); if (!op) return; novoForm(op, { origem: '', destino: '', para: '', motivo: '', obs: '', ...m, itens: m.tipo === 'ajuste' ? {} : { ...m.itens } });
     if (m.tipo === 'ajuste') { const o = posicaoForm(dados()).P[m.origem].cab; form.itens = { ...o }; for (const c in m.itens) form.itens[c] = (o[c] || 0) + m.itens[c]; form.tocado = { ...m.itens }; formHTML(); } },
   excluir: v => { const m = dados().movs.find(x => x.id === v); if (m) tiraMov(m); },
-  cad: (v, b) => abreCad(b.dataset.t, v), apagaCad, colar: abreColar,
+  cad: (v, b) => abreCad(b.dataset.t, v), apagaCad, excluiCat, colar: abreColar,
   csvPerm: () => { const d = dados(); baixa('entradas_e_saidas_' + hoje() + '.csv', tabPerm(d, M.calcular(d, hoje()))); },
   csvLivro: () => baixa('movimentos_' + hoje() + '.csv', tabLivro(dados())),
   csvRebanho: () => baixa('rebanho_' + (ui.posicao || hoje()) + '.csv', [...$('tReb').rows].map(l => [...l.cells].map((c, i) => i && l.rowIndex ? (c.textContent ? Number(c.textContent.replace(/\./g, '').replace(',', '.')) : '') : c.textContent))),

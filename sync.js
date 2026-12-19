@@ -90,7 +90,7 @@
         ve(await sb.from('mp_' + tab).upsert(linha(tab, o)));
       },
       async puxar(desde, idsPastos) {
-        const [c, destinos, retiros, pastos, categorias] = await Promise.all([sb.from('mp_config').select('nome,logo').eq('id', 1).maybeSingle().then(ve), sb.rpc('mp_destinos').then(ve), ...['retiros', 'pastos', 'categorias'].map(t => tudo(() => sb.from('mp_' + t).select('*').eq('excluido', false)).then(L => L.map(l => objeto(t, l))))]);
+        const [c, destinos, retiros, pastos, categorias] = await Promise.all([sb.from('mp_config').select('nome,logo').eq('id', 1).maybeSingle().then(ve), sb.rpc('mp_destinos').then(ve), ...['retiros', 'pastos', 'categorias'].map(t => tudo(() => t === 'categorias' ? sb.from('mp_categorias').select('*') : sb.from('mp_' + t).select('*').eq('excluido', false)).then(L => L.map(l => objeto(t, l))))]);
         // mudou o conjunto de pastos visíveis: os movimentos precisam vir de novo por inteiro
         const ids = pastos.map(p => p.id).sort().join(), inteiro = !desde || ids !== idsPastos;
         const L = await tudo(() => { const q = sb.from('mp_movs').select('*'); return inteiro ? q.eq('excluido', false) : q.gte('atualizado_em', new Date(Date.parse(desde) - 120000).toISOString()); });
@@ -120,7 +120,7 @@
         if (u().papel !== 'Administrador' && (!tem(op) && !(i0 && tem('corrigir')) || (i0 && i0.criadoPor !== eu.id && !tem('corrigir')) || (t === 'movs' && ((o.origem && !vePasto(o.origem)) || (o.destino && !vePasto(o.destino) && op !== 'retiros'))) || (t === 'pastos' && !ve(o.retiro)))) throw new Falha({ tipo: 'recusa', texto: 'Seu acesso não permite este lançamento.' });
         if (t === 'config') { B.config = c(o); return; }
         const i = B[t].findIndex(x => x.id === o.id), n = c({ ...o, autor: i < 0 ? u().nome : B[t][i].autor, criadoPor: i < 0 ? eu.id : B[t][i].criadoPor });
-        if (o.excluido) { if (i >= 0) B[t].splice(i, 1); } else if (i < 0) B[t].push(n); else B[t][i] = n;
+        if (o.excluido && t !== 'categorias') { if (i >= 0) B[t].splice(i, 1); } else if (i < 0) B[t].push(n); else B[t][i] = n;
       },
       async puxar() { await N.sessao(); const pastos = B.pastos.filter(p => ve(p.retiro)); return c({ config: B.config, destinos: tem('retiros') ? B.pastos.filter(p => !ve(p.retiro) && !p.vedado).map(p => ({ id: p.id, nome: p.nome, retiro: p.retiro, retiroNome: B.retiros.find(r => r.id === p.retiro).nome })) : [], retiros: B.retiros.filter(r => ve(r.id)), pastos, categorias: B.categorias, movs: B.movs.filter(m => vePasto(m.origem) || vePasto(m.destino)).map(m => ({ ...m, origemNome: nomeCheio(m.origem), destinoNome: nomeCheio(m.destino) })), inteiro: true, ids: '', ate: 'x' }); },
       acessos: async () => { await N.sessao(); return c(usuarios); },
@@ -147,7 +147,7 @@
       const r = { config: G.base.config, destinos: G.base.destinos || [] };
       for (const t of TABS) {
         const m = new Map(G.base[t].map(x => [x.id, x]));
-        for (const f of G.fila) if (f.tab === t) { if (f.obj.excluido) m.delete(f.id); else m.set(f.id, { ...f.obj, pendente: true }); }
+        for (const f of G.fila) if (f.tab === t) { if (f.obj.excluido && t !== 'categorias') m.delete(f.id); else m.set(f.id, { ...f.obj, pendente: true }); }
         r[t] = [...m.values()];
       }
       for (const f of G.fila) if (f.tab === 'config') r.config = f.obj;
@@ -195,7 +195,7 @@
           await loja.poe({ ...f, tentou: true });
           await nuvem.enviar(f.tab, f.obj); mesmo();
           if (f.tab === 'config') G.base.config = f.obj;
-          else { G.base[f.tab] = G.base[f.tab].filter(x => x.id !== f.id); if (!f.obj.excluido) G.base[f.tab].push({ autor: p.nome, criadoPor: p.id, ...f.obj }); }
+          else { G.base[f.tab] = G.base[f.tab].filter(x => x.id !== f.id); if (!f.obj.excluido || f.tab === 'categorias') G.base[f.tab].push({ autor: p.nome, criadoPor: p.id, ...f.obj }); }
           await salva(); await loja.tira(f);
         } catch (e) {
           if (e.tipo !== 'recusa') throw e;
