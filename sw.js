@@ -1,7 +1,7 @@
 // Deixa o app abrir sem internet. Ao publicar mudança, aumente VERSAO.
-const VERSAO = 'mpastos-v1.0.3';
+const VERSAO = 'mpastos-v1.0.4';
 const ARQUIVOS = ['./', './index.html', './config.js', './engine.js', './sync.js', './app.js', './vendor/supabase.js', './manifest.webmanifest',
-  './icons/logo.png', './icons/icon-192.png', './icons/icon-512.png', './icons/icon-maskable-512.png', './icons/apple-touch-icon.png',
+  './icons/logo.png', './icons/qr-instalar.svg', './icons/icon-192.png', './icons/icon-512.png', './icons/icon-maskable-512.png', './icons/apple-touch-icon.png',
   './fontes/barlow-400.woff2', './fontes/barlow-500.woff2', './fontes/barlow-600.woff2', './fontes/barlow-700.woff2', './fontes/condensed-700.woff2'];
 const baixa = () => caches.open(VERSAO).then(c => Promise.all(ARQUIVOS.map(a => c.match(a).then(r => r || c.add(new Request(a, { cache: 'reload' }))))));
 

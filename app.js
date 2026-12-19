@@ -450,14 +450,28 @@ function faixa() {
     : G.recusados.length ? `<span>${num(G.recusados.length)} lançamento(s) não foram aceitos.</span><button class="b s" data-a="ir" data-v="config">Ver</button>` : '';
   F.hidden = !h; if (F.dataset.h !== h) { F.innerHTML = h; F.dataset.h = h; }
 }
+// ---------- link para instalar no celular ----------
+const LINK = 'https://julianoribeirovet.github.io/Pastos/?instalar';
+const zap = t => `<a class="b p zap" target="_blank" rel="noopener" href="https://wa.me/?text=${encodeURIComponent(t)}">Enviar pelo WhatsApp</a>`;
+const instalado = () => matchMedia('(display-mode:standalone)').matches || navigator.standalone === true;
+const ehIOS = () => /iPhone|iPad|iPod/.test(navigator.userAgent) || (/Macintosh/.test(navigator.userAgent) && navigator.maxTouchPoints > 1);
+let querInstalar = /[?&]instalar/.test(location.search) && !instalado(), jaInstalou = false;
+function paginaInstalar(L) {
+  const passos = ehIOS()
+    ? ['Abra esta página no <b>Safari</b>.', 'Toque em <b>Compartilhar</b> <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 15V3M8 7l4-4 4 4M6 11H5v10h14V11h-1"/></svg>, na barra do Safari.', 'Escolha <b>Adicionar à Tela de Início</b> e toque em <b>Adicionar</b>.', 'Abra o app pelo ícone <b>Pastos</b> e entre com seu usuário e senha.']
+    : ['Toque no menu do navegador, os <b>três pontinhos</b>.', 'Escolha <b>Instalar app</b> ou <b>Adicionar à tela inicial</b>.', 'Abra o app pelo ícone <b>Pastos</b> e entre com seu usuário e senha.'];
+  return `<div class="cx">${L}${jaInstalou ? '<h2>App instalado</h2><p>Feche esta página e abra o app pelo ícone <b>Pastos</b>, na tela do aparelho.</p>'
+    : instalar && !ehIOS() ? '<h2>Instale o app</h2><p>O ícone <b>Pastos</b> vai aparecer na tela do aparelho. Use internet agora; depois o app funciona sem sinal.</p><button class="b p grande" data-a="instalar">Instalar agora</button>'
+    : `<h2>Instale o app</h2><ol class="passos">${passos.map(p => `<li>${p}</li>`).join('')}</ol>`}<button class="b" data-a="semInstalar">${jaInstalou ? 'Continuar por aqui' : 'Usar sem instalar'}</button></div>`;
+}
 let pedeLogin = false, erroPorta = '', telaPorta = '';
 function portao() {
-  const P = $('portao'), T = modo !== 'nuvem' ? '' : !G.uid || pedeLogin ? 'login' : G.estado === 'trocaSenha' || G.perfil?.trocaSenha ? 'senha' : G.perfil && !G.perfil.ativo || G.estado === 'bloqueado' ? 'bloqueado' : '';
+  const P = $('portao'), T = modo !== 'nuvem' ? '' : querInstalar ? 'instalar' : !G.uid || pedeLogin ? 'login' : G.estado === 'trocaSenha' || G.perfil?.trocaSenha ? 'senha' : G.perfil && !G.perfil.ativo || G.estado === 'bloqueado' ? 'bloqueado' : '';
   P.hidden = !T; document.getElementById('app').inert = !!T;
   if (!T) { telaPorta = ''; return false; }
   if (telaPorta === T) return true;
   telaPorta = T; const L = `<div class="marca"><img alt="${esc(fazenda(G.base.config))}" src="${esc(logo(G.base.config))}"></div>`;
-  P.innerHTML = T === 'login' ? `<form id="pl" novalidate>${L}<h2>Manejo de pastos</h2><label for="pUsu">Usuário<input id="pUsu" autocomplete="username" autocapitalize="none" spellcheck="false"></label><label for="pSen">Senha<input id="pSen" type="password" autocomplete="current-password"></label><p class="err" id="pErr" role="alert"></p><button class="b p" id="pOk">Entrar</button>${pedeLogin ? '<button type="button" class="b" id="pVolta">Agora não</button>' : '<p class="sub">O primeiro acesso em cada aparelho precisa de internet. Depois disso o app funciona sem sinal.</p>'}</form>`
+  P.innerHTML = T === 'instalar' ? paginaInstalar(L) : T === 'login' ? `<form id="pl" novalidate>${L}<h2>Manejo de pastos</h2><label for="pUsu">Usuário<input id="pUsu" autocomplete="username" autocapitalize="none" spellcheck="false"></label><label for="pSen">Senha<input id="pSen" type="password" autocomplete="current-password"></label><p class="err" id="pErr" role="alert"></p><button class="b p" id="pOk">Entrar</button>${pedeLogin ? '<button type="button" class="b" id="pVolta">Agora não</button>' : '<p class="sub">O primeiro acesso em cada aparelho precisa de internet. Depois disso o app funciona sem sinal.</p>'}</form>`
     : T === 'senha' ? `<form id="pn" novalidate>${L}<h2>Crie a sua senha</h2><p>A senha que você recebeu é provisória.</p><label for="pN1">Nova senha<input id="pN1" type="password" autocomplete="new-password"></label><label for="pN2">Repita a nova senha<input id="pN2" type="password" autocomplete="new-password"></label><p class="err" id="pErr" role="alert"></p><button class="b p" id="pOk">Salvar senha</button></form>`
     : `<div class="cx">${L}<h2>Acesso não liberado</h2><p>Peça ao administrador da fazenda para liberar seu usuário neste app.</p><button class="b p" data-a="enviar">Conferir de novo</button><button class="b" id="pSai">Entrar com outro usuário</button></div>`;
   if ($('pVolta')) $('pVolta').onclick = () => { pedeLogin = false; desenha(); };
@@ -495,6 +509,7 @@ function config(d) {
   <div><b style="font-size:15px">Logomarca</b><div class="marca" style="border:1px solid var(--line);margin:4px 0 10px;min-height:96px"><img alt="Logomarca da fazenda" src="${esc(logo(d.config))}"></div><div class="linhas"><label class="b arq" for="zArq">Trocar logomarca<input id="zArq" type="file" accept="image/*"></label>${d.config?.logo ? '<button class="b" data-a="logoPadrao">Voltar para JS Rural</button>' : ''}</div><p class="err" id="zErr" role="alert"></p></div></div></section>
   <section><div class="cab"><h2>Acessos</h2><button class="b p" data-a="acesso">Liberar acesso</button></div><p class="sub" style="margin-bottom:10px">Cada pessoa vê só os retiros e os campos marcados no acesso dela. Só o Administrador muda isto.</p>${acessos ? `<div class="ac">${acessos.map(a => `<div><b>${esc(a.nome)}</b><span>${esc(a.papel)}, usuário ${esc(a.login)}</span><span>${esc(veRetiros(d, a))}</span>${a.papel !== 'Administrador' ? `<span class="sub">Lança: ${esc(lanca(a))}</span>` : ''}${!a.ativo ? '<span class="err">Bloqueado</span>' : a.trocaSenha ? '<span class="sub">Ainda não entrou com a senha provisória</span>' : ''}<div class="linhas"><button class="b s" data-a="acesso" data-v="${esc(a.id)}">Editar</button>${a.papel !== 'Administrador' ? `<button class="b s" data-a="senha" data-v="${esc(a.id)}">Nova senha</button>` : ''}</div></div>`).join('')}</div>` : `<p class="sub">${esc(erroAcessos || 'Carregando…')}</p>`}</section>` : ''}
   ${G.recusados.length ? `<section><div class="cab"><h2>Não aceitos</h2></div><ul class="lst">${G.recusados.map((x, i) => `<li style="padding:12px 0">${esc(x.desc || descreve(d, x))}<p class="err">${esc(x.texto)}</p><div class="linhas"><button class="b s" data-a="tentar" data-v="${i}">Tentar de novo</button><button class="b s x" data-a="descartar" data-v="${i}">Descartar</button></div></li>`).join('')}</ul></section>` : ''}
+  <section><div class="cab"><h2>Instalar no celular</h2></div><div class="inst"><div style="display:grid;gap:12px;align-content:start;justify-items:start"><p>Mande este link para a pessoa. Ela toca, instala o app e entra com o usuário e a senha dela.</p><p class="lk" id="lkInst">${LINK}</p><div class="linhas">${zap(`App Manejo de pastos (${fazenda(d.config)})\nAbra este link no celular, com internet, para instalar:\n${LINK}`)}<button class="b" data-a="copiaLink">Copiar link</button></div><p class="sub">O link só instala o app. Quem não tem acesso liberado não vê nada da fazenda.</p></div><figure><img src="icons/qr-instalar.svg" alt="Código QR com o link de instalação" width="170" height="170"><figcaption class="sub">Ou aponte a câmera do celular</figcaption></figure></div></section>
   <section><div class="cab"><h2>Este aparelho</h2></div><dl style="margin-bottom:14px"><dt>Usuário</dt><dd>${esc(G.perfil?.nome)} (${esc(papel())})</dd><dt>Retiros</dt><dd>${G.perfil ? esc(veRetiros(d, G.perfil)) : ''}</dd><dt>Situação</dt><dd>${esc(situacaoEnvio()[1])}</dd><dt>Última atualização</dt><dd>${ultimaVez()}</dd></dl>
   ${G.fila.length ? `<p style="font-weight:600">Aguardando envio</p><ul class="lst">${G.fila.slice(0, 30).map(x => `<li style="padding:9px 0">${esc(x.tab === 'config' ? 'Nome e logomarca da fazenda' : descreve(d, x))}${x.obj.excluido ? ' (exclusão)' : ''}</li>`).join('')}</ul>` : ''}
   <div class="linhas"><button class="b" data-a="enviar">Atualizar agora</button>${podeBaixar() ? '<button class="b" data-a="copia">Baixar cópia de segurança</button>' : ''}${instalar ? '<button class="b" data-a="instalar">Instalar o app</button>' : ''}${modo === 'nuvem' ? '<button class="b x" data-a="sair">Sair</button>' : ''}</div>${modo === 'nuvem' && ios && !inst ? '<p class="sub" style="margin-top:10px">Para instalar no iPhone: no Safari, toque em Compartilhar e em Adicionar à Tela de Início.</p>' : ''}</section></div>`;
@@ -538,11 +553,12 @@ async function salvaAcesso(F) {
 }
 let textoMsg = '';
 function mensagem(a, novo) {
-  textoMsg = `Olá, ${a.nome}! Seu acesso ao app Manejo de pastos (${fazenda(dados().config)}) está liberado.\n${modo === 'nuvem' ? location.origin + location.pathname.replace(/index\.html$/, '') + '\n' : ''}Usuário: ${a.login}\n${novo ? `Senha provisória: ${a.senha}\nNo primeiro acesso o app pede para criar a sua senha. Use internet nessa primeira vez.` : 'Senha: a mesma que você já usa na Gestão de Lotes IATF.'}`;
-  solta().innerHTML = cabecalho('Acesso liberado') + `<div class="corpo"><p>Envie esta mensagem para a pessoa. A senha provisória não aparece de novo.</p><div class="prev" style="white-space:pre-wrap;overflow-wrap:anywhere" id="msg"></div><button class="b p" data-a="copiaMsg">Copiar mensagem</button><button class="b" data-a="fecha">Concluir</button></div>`;
+  textoMsg = `Olá, ${a.nome}! Seu acesso ao app Manejo de pastos (${fazenda(dados().config)}) está liberado.\n\n1. Abra este link no celular, com internet, e instale:\n${LINK}\n\n2. Abra o app pelo ícone Pastos e entre:\nUsuário: ${a.login}\n${novo ? `Senha provisória: ${a.senha}\n\n3. O app vai pedir para você criar a sua senha.` : 'Senha: a mesma que você já usa na Gestão de Lotes IATF.'}`;
+  solta().innerHTML = cabecalho('Acesso liberado') + `<div class="corpo"><p>Envie esta mensagem para a pessoa. A senha provisória não aparece de novo.</p><div class="prev" style="white-space:pre-wrap;overflow-wrap:anywhere" id="msg"></div>${zap(textoMsg)}<button class="b" data-a="copiaMsg">Copiar mensagem</button><button class="b" data-a="fecha">Concluir</button></div>`;
   $('msg').textContent = textoMsg; abre(); desenha();
 }
-async function copiaMsg() { try { await navigator.clipboard.writeText(textoMsg); avisa('Mensagem copiada.'); } catch (e) { const s = getSelection(); s.selectAllChildren($('msg')); avisa('Selecionei o texto: copie com o botão do aparelho.'); } }
+async function copiaTexto(t, id, ok) { try { await navigator.clipboard.writeText(t); avisa(ok); } catch (e) { getSelection().selectAllChildren($(id)); avisa('Selecionei o texto: copie com o botão do aparelho.'); } }
+const copiaMsg = () => copiaTexto(textoMsg, 'msg', 'Mensagem copiada.');
 function abreSenha(id) {
   const a = acessos.find(x => x.id === id);
   solta().innerHTML = cabecalho('Nova senha provisória') + `<form id="fs" data-v="${esc(id)}" novalidate><p>Para ${esc(a.nome)}. A senha é a mesma dos outros apps da fazenda, então muda neles também.</p><label for="aSenha">Senha provisória<span style="display:flex;gap:8px"><input id="aSenha" autocomplete="off" value="${senhaNova()}"><button type="button" class="b s" data-a="gera">Gerar</button></span></label><p class="err" id="fErr" role="alert"></p><button class="b p" id="bSalvar">Trocar a senha</button></form>`; abre();
@@ -591,7 +607,8 @@ const tabLivro = d => [['Data', 'Tipo', 'Origem', 'Destino', 'Categoria', 'Nova 
 const AC = {
   ir: v => { ui.tela = v; if (v === 'config') carregaAcessos(); ui.limite = 200; desenha(); scrollTo(0, 0); },
   sit: v => { ui.sit = ui.sit === v ? '' : v; desenha(); }, mais: () => { ui.limite += 200; desenha(); }, pasto: v => abrePasto(v), fecha: () => { if (!gravando) dlg.close(); },
-  entrar: () => { pedeLogin = true; desenha(); }, enviar: () => G.sincronizar(), tentar: v => G.tentarRecusado(+v), descartar: v => G.descartarRecusado(+v), sair: pedeSaida, instalar: () => instalar?.prompt(),
+  entrar: () => { pedeLogin = true; desenha(); }, enviar: () => G.sincronizar(), tentar: v => G.tentarRecusado(+v), descartar: v => G.descartarRecusado(+v), sair: pedeSaida, instalar: async () => { const p = instalar; if (!p) return; p.prompt(); const e = await p.userChoice.catch(() => null); instalar = null; if (e?.outcome === 'accepted') jaInstalou = true; telaPorta = ''; desenha(); },
+  semInstalar: () => { querInstalar = false; history.replaceState(null, '', location.pathname); telaPorta = ''; desenha(); }, copiaLink: () => copiaTexto(LINK, 'lkInst', 'Link copiado.'),
   acesso: v => abreAcesso(v), logoPadrao: () => trocaLogo(null), senha: v => abreSenha(v), gera: () => { $('aSenha').value = senhaNova(); }, copiaMsg,
   op: v => { if (pode(v)) novoForm(v); },
   entsai: () => { form = null; aberto = null; solta().innerHTML = cabecalho('Entrada e saída') + `<div class="corpo">${[['Entrada', ENTRA], ['Saída', SAI]].map(([t, ks]) => ks.some(pode) ? `<div><h3 style="font-size:21px;margin-bottom:8px">${t}</h3><div class="cartoes" style="grid-template-columns:minmax(0,1fr)">${ks.filter(pode).map(cartao).join('')}</div></div>` : '').join('')}</div>`; abre(); },
@@ -687,8 +704,8 @@ async function liga() {
     addEventListener('online', () => G.sincronizar()); addEventListener('offline', () => G.sincronizar());
     document.addEventListener('visibilitychange', () => { if (!document.hidden) G.sincronizar(); });
     setInterval(() => { if (!document.hidden && G.uid) G.sincronizar(); }, 60000);
-    addEventListener('beforeinstallprompt', e => { e.preventDefault(); instalar = e; if (ui.tela === 'config') desenha(); });
-    addEventListener('appinstalled', () => { instalar = null; desenha(); });
+    addEventListener('beforeinstallprompt', e => { e.preventDefault(); instalar = e; telaPorta = ''; if (querInstalar || ui.tela === 'config') desenha(); });
+    addEventListener('appinstalled', () => { instalar = null; jaInstalou = true; telaPorta = ''; desenha(); });
     if ('serviceWorker' in navigator) navigator.serviceWorker.register('sw.js').then(() => navigator.serviceWorker.ready).then(r => { if (navigator.onLine) r.active.postMessage('completa'); }, () => {});
   }
   G.descreve = x => descreve(dados(), x);
