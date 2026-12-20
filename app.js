@@ -484,11 +484,13 @@ function situacaoEnvio() {
   const n = G.fila.length, q = n === 1 ? '1 lançamento' : num(n) + ' lançamentos';
   return G.recusados.length ? ['ruim', 'Há lançamento não aceito'] : G.estado === 'login' ? ['ruim', n ? q + ' esperando você entrar' : 'Entre de novo para atualizar'] : G.estado === 'rede' ? ['off', n ? 'Sem sinal, ' + q + ' no aparelho' : 'Sem sinal'] : n ? ['off', 'Enviando ' + q] : G.ultimo ? ['', 'Tudo enviado'] : ['off', 'Atualizando…'];
 }
+// mesma situação em poucas palavras, para caber no topo do celular
+const curto = () => { const n = G.fila.length; return G.recusados.length ? 'Não aceito' : G.estado === 'login' ? 'Entre de novo' : G.estado === 'rede' ? n ? num(n) + ' sem enviar' : 'Sem sinal' : n ? 'Enviando ' + num(n) : G.ultimo ? 'Tudo enviado' : 'Atualizando…'; };
 function marca(d) {
   for (const i of document.querySelectorAll('.marca img')) { if (i.getAttribute('src') !== logo(d.config)) i.src = logo(d.config); i.parentNode.className = classeLogo(d.config); }
   document.querySelector('.fz').textContent = fazenda(d.config);
   const [c, t] = situacaoEnvio();
-  for (const e of document.querySelectorAll('.est')) { e.className = 'est ' + c; const i = document.createElement('i'), s = document.createElement('span'); s.textContent = e.closest('#est') ? t + (G.perfil ? '\n' + G.perfil.nome : '') : fazenda(d.config) + '\n' + t; s.style.whiteSpace = 'pre-line'; e.replaceChildren(i, s); }
+  for (const e of document.querySelectorAll('.est')) { e.className = 'est ' + c; const i = document.createElement('i'), s = document.createElement('span'); if (e.closest('#est')) { s.textContent = t + (G.perfil ? '\n' + G.perfil.nome : ''); s.style.whiteSpace = 'pre-line'; } else { const b = document.createElement('b'); b.textContent = 'Sincronizar'; const l = document.createElement('small'); l.append(i, curto()); s.append(b, l); e.parentNode.setAttribute('aria-label', 'Sincronizar. ' + t); } e.replaceChildren(...(i.parentNode ? [s] : [i, s])); }
 }
 function faixa() {
   const F = $('faixa'), h = modo === 'exemplo'
@@ -651,11 +653,27 @@ const tabPerm = (d, r) => [['Retiro', 'Pasto', 'Data da entrada', 'Data da saíd
 const tabPainel = (d, r) => { const x = resumoPainel(d, r), q = id => x.tempo.find(y => y.retiro === id); return [['Retiro', ...COLS.map(c => c[1]), 'Cabeças nas mudanças de pasto', 'Pasto há mais tempo com gado', 'Dias', 'Maior ocupação no período', 'Dias da maior ocupação'], ...d.retiros.filter(y => x.retiros[y.id]).map(y => { const v = x.retiros[y.id], a = q(y.id).agora[0], m = q(y.id).maior; return [y.nome, ...COLS.map(([k]) => v[k]), v.trocasCab, a ? pas(d, a.id) : '', a ? a.dias : '', m ? pas(d, m.id) : '', m ? m.dias : '']; })]; };
 const tabLivro = d => [['Data', 'Tipo', 'Origem', 'Destino', 'Categoria', 'Nova categoria', 'Quantidade', 'Motivo', 'Observação', 'Lançado por'], ...linhasLivro(d).flatMap(m => Object.entries(m.itens).map(([c, q]) => [dc(m.data), nomeOp(d, m), m.origem ? lado(d, m, 'origem') : '', m.destino ? lado(d, m, 'destino') : '', cat(d, c), m.para ? cat(d, m.para) : '', q, m.motivo || '', m.obs || '', m.autor || '']))];
 
+/* ---------- botão Sincronizar (topo do celular) ---------- */
+let girando = false;
+async function sincroniza() {
+  if (girando) return;
+  girando = true; $('bSinc').classList.add('gira');
+  const antes = G.fila.length, nao = G.recusados.length, tudo = n => n === 1 ? '1 lançamento' : num(n) + ' lançamentos';
+  try { await Promise.all([G.sincronizar(), new Promise(ok => setTimeout(ok, 700))]); } finally { girando = false; $('bSinc').classList.remove('gira'); }
+  const n = G.fila.length, novos = G.recusados.length - nao, foi = Math.max(0, antes - n - novos), h = new Date().toTimeString().slice(0, 5);
+  navigator.serviceWorker?.getRegistration?.().then(r => r?.update()).catch(() => {});
+  if (novos > 0) avisa(`${tudo(novos)} ${novos === 1 ? 'não foi aceito' : 'não foram aceitos'}.`, 'Ver', () => AC.ir('config'));
+  else if (G.estado === 'ok') avisa((foi ? `${tudo(foi)} ${foi === 1 ? 'enviado' : 'enviados'}. ` : '') + `Tudo sincronizado às ${h}.`);
+  else if (G.estado === 'login') avisa('Entre de novo para sincronizar.', 'Entrar', () => AC.entrar());
+  else if (G.estado === 'rede') avisa('Sem sinal agora. ' + (n ? `${tudo(n)} ${n === 1 ? 'guardado' : 'guardados'} no aparelho. ${n === 1 ? 'Sobe' : 'Sobem'} quando houver sinal.` : 'Nada esperando envio.'));
+  else if (!['bloqueado', 'trocaSenha', 'parado'].includes(G.estado)) avisa('Não consegui sincronizar. Tente de novo daqui a pouco.');
+}
+
 /* ---------- ações ---------- */
 const AC = {
   ir: v => { ui.tela = v; if (v === 'config') carregaAcessos(); ui.limite = 200; desenha(); scrollTo(0, 0); },
   sit: v => { ui.sit = ui.sit === v ? '' : v; desenha(); }, mais: () => { ui.limite += 200; desenha(); }, pasto: v => abrePasto(v), fecha: () => { if (!gravando) dlg.close(); },
-  entrar: () => { pedeLogin = true; desenha(); }, enviar: () => G.sincronizar(), tentar: v => G.tentarRecusado(+v), descartar: v => G.descartarRecusado(+v), sair: pedeSaida, instalar: async () => { const p = instalar; if (!p) return; p.prompt(); const e = await p.userChoice.catch(() => null); instalar = null; if (e?.outcome === 'accepted') jaInstalou = true; telaPorta = ''; desenha(); },
+  entrar: () => { pedeLogin = true; desenha(); }, enviar: () => G.sincronizar(), sincroniza, tentar: v => G.tentarRecusado(+v), descartar: v => G.descartarRecusado(+v), sair: pedeSaida, instalar: async () => { const p = instalar; if (!p) return; p.prompt(); const e = await p.userChoice.catch(() => null); instalar = null; if (e?.outcome === 'accepted') jaInstalou = true; telaPorta = ''; desenha(); },
   semInstalar: () => { querInstalar = false; history.replaceState(null, '', location.pathname); telaPorta = ''; desenha(); }, copiaLink: () => copiaTexto(LINK, 'lkInst', 'Link copiado.'),
   acesso: v => abreAcesso(v), logoPadrao: () => trocaLogo(null), senha: v => abreSenha(v), gera: () => { $('aSenha').value = senhaNova(); }, copiaMsg,
   op: v => { if (pode(v)) novoForm(v); },
@@ -739,7 +757,7 @@ $('faixa').addEventListener('change', async e => {
   if (e.target.id === 'como') { N.semSinal = false; N.como(e.target.value); N.usuarios.find(u => u.id === e.target.value).trocaSenha = false; ui.retiro = ''; ui.sit = ''; acessos = null; await G.abrir(e.target.value); await G.sincronizar(); if (ui.tela === 'config') carregaAcessos(); }
   desenha();
 });
-document.querySelector('#barra button').innerHTML = `<svg viewBox="0 0 24 24" aria-hidden="true">${IC.config}</svg>`;
+document.querySelector('#barra [data-v=config]').innerHTML = `<svg viewBox="0 0 24 24" aria-hidden="true">${IC.config}</svg>`;
 $('lado').insertAdjacentHTML('beforeend', '<div id="est"><div class="est"></div></div>');
 async function liga() {
   if (!window.MP_CONFIG) {
@@ -758,7 +776,7 @@ async function liga() {
     setInterval(() => { if (!document.hidden && G.uid) G.sincronizar(); }, 60000);
     addEventListener('beforeinstallprompt', e => { e.preventDefault(); instalar = e; telaPorta = ''; if (querInstalar || ui.tela === 'config') desenha(); });
     addEventListener('appinstalled', () => { instalar = null; jaInstalou = true; telaPorta = ''; desenha(); });
-    if ('serviceWorker' in navigator) navigator.serviceWorker.register('sw.js').then(() => navigator.serviceWorker.ready).then(r => { if (navigator.onLine) r.active.postMessage('completa'); }, () => {});
+    if ('serviceWorker' in navigator) { const tinha = !!navigator.serviceWorker.controller; navigator.serviceWorker.addEventListener('controllerchange', () => { if (tinha && !dlg.open) avisa('Nova versão do app pronta.', 'Atualizar', () => location.reload()); }); navigator.serviceWorker.register('sw.js').then(() => navigator.serviceWorker.ready).then(r => { if (navigator.onLine) r.active.postMessage('completa'); }, () => {}); }
   }
   G.descreve = x => descreve(dados(), x);
   if (volta.ui) Object.assign(ui, volta.ui);
