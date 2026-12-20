@@ -113,11 +113,12 @@
     for (const data of Object.keys(porDia).sort()) {
       // No mesmo dia a ordem de digitação não importa: aplica o que já tem saldo e repete
       let fila = porDia[data].sort((a, b) => (a.tipo === 'entrada' ? 0 : 1) - (b.tipo === 'entrada' ? 0 : 1) || (a.criadoEm || 0) - (b.criadoEm || 0));
-      const mexidos = new Set();
+      const mexidos = new Set(), saiu = new Set(); // saiu: pastos de onde o gado foi retirado neste dia
       while (fila.length) {
         let i = fila.findIndex(cabe);
         if (i < 0) i = 0;
         const m = fila.splice(i, 1)[0];
+        if ((m.tipo === 'saida' || m.tipo === 'transferencia') && P[m.origem] && P[m.origem].abertas.some(e => m.itens[e.cat] > 0)) saiu.add(m.origem);
         aplicar(m);
         if (P[m.origem]) mexidos.add(m.origem);
         if (P[m.destino]) mexidos.add(m.destino);
@@ -125,7 +126,7 @@
       for (const pid of mexidos) {
         const cab = {};
         for (const e of P[pid].abertas) cab[e.cat] = (cab[e.cat] || 0) + e.q;
-        P[pid].linha.push({ data, cab, total: soma(cab), ua: uaDe(cab, cats) });
+        P[pid].linha.push({ data, cab, total: soma(cab), ua: uaDe(cab, cats), saiu: saiu.has(pid) });
       }
     }
 
@@ -134,7 +135,8 @@
       // Períodos de ocupação: do dia em que o pasto deixa de estar vazio até o dia em que esvazia
       let ab = null;
       E.linha.forEach((l, i) => {
-        if (!ab && l.total > 0) {
+        // Entrou e saiu no mesmo dia: o pasto foi usado e o descanso começa nesse dia do mesmo jeito
+        if (!ab && l.total > 0 || !ab && l.saiu) {
           const ant = E.periodos[E.periodos.length - 1];
           ab = { entrada: l.data, saida: null, uaDias: 0, descansoAntes: ant ? dia(l.data) - dia(ant.saida) : null };
           E.periodos.push(ab);
