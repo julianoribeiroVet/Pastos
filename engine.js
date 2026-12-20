@@ -190,6 +190,43 @@
     return linhas.sort((a, b) => a.entrada < b.entrada ? 1 : a.entrada > b.entrada ? -1 : 0);
   }
 
+  /* Resumo do Dashboard entre duas datas. retiro vazio = todos. Saldo inicial, correção e mudança de categoria não contam */
+  function painel(d, r, de, ate, retiro) {
+    const onde = new Map([...(d.destinos || []), ...d.pastos].map(p => [p.id, p.retiro])), R = id => onde.get(id);
+    const zero = () => ({ nascimento: 0, morte: 0, venda: 0, confinamento: 0, refugo: 0, entconf: 0, trocas: 0, trocasCab: 0, mudancas: 0, veio: 0, foi: 0 });
+    const tot = { ...zero(), mudancasCab: 0 }, retiros = {}, cats = {}, meses = {}, fluxos = {};
+    for (const x of d.retiros) if (!retiro || x.id === retiro) retiros[x.id] = zero();
+    let primeiro = null;
+    for (const m of d.movs) {
+      if (m.data < de || m.data > ate) continue;
+      const op = operacao(m, R), a = R(m.origem), b = R(m.destino), n = soma(m.itens);
+      if (!op || op === 'saldo' || op === 'ajuste' || op === 'categoria' || (retiro && a !== retiro && b !== retiro)) continue;
+      const k = m.data.slice(0, 7), M = meses[k] = meses[k] || { nascimento: 0, morte: 0, mov: 0 };
+      if (!primeiro || k < primeiro) primeiro = k;
+      if (op === 'pastos') { tot.trocas++; tot.trocasCab += n; M.mov++; if (retiros[a]) { retiros[a].trocas++; retiros[a].trocasCab += n; } }
+      else if (op === 'retiros') {
+        tot.mudancas++; tot.mudancasCab += n; M.mov++;
+        if (retiros[a]) { retiros[a].foi += n; tot.foi += n; }
+        if (retiros[b]) { retiros[b].veio += n; tot.veio += n; }
+        const f = fluxos[(a || '') + '|' + (b || '')] = fluxos[(a || '') + '|' + (b || '')] || { de: a || null, para: b || null, vezes: 0, cab: 0 };
+        f.vezes++; f.cab += n;
+      } else {
+        tot[op] += n; const x = retiros[a || b]; if (x) x[op] += n;
+        if (op === 'nascimento' || op === 'morte') { M[op] += n; for (const c in m.itens) { cats[c] = cats[c] || { nascimento: 0, morte: 0 }; cats[c][op] += m.itens[c]; } }
+      }
+    }
+    // Todos os meses do primeiro lançamento até o fim, inclusive os zerados
+    const linha = [];
+    for (let k = primeiro; k && k <= ate.slice(0, 7);) { linha.push({ mes: k, ...(meses[k] || { nascimento: 0, morte: 0, mov: 0 }) }); const [y, q] = k.split('-').map(Number); k = q === 12 ? y + 1 + '-01' : y + '-' + String(q + 1).padStart(2, '0'); }
+    const tempo = Object.keys(retiros).map(id => {
+      const E = Object.values(r.P).filter(e => e.p.retiro === id);
+      const agora = E.filter(e => e.total > 0).map(e => ({ id: e.p.id, dias: e.dias, entrada: e.periodo.entrada, total: e.total, max: e.p.ocupMax || null })).sort((x, y) => y.dias - x.dias);
+      const maior = E.flatMap(e => e.periodos.filter(q => q.entrada <= ate && (!q.saida || q.saida >= de)).map(q => ({ id: e.p.id, dias: q.dias, entrada: q.entrada, saida: q.saida }))).sort((x, y) => y.dias - x.dias)[0] || null;
+      return { retiro: id, agora, maior };
+    });
+    return { tot, retiros, cats, meses: linha, fluxos: Object.values(fluxos).sort((x, y) => y.cab - x.cab), tempo };
+  }
+
   const chave = e => e.mov + '|' + e.pasto + '|' + e.cat;
 
   /* Erros de saldo que passariam a existir se o livro virasse `movs` */
@@ -245,17 +282,28 @@
     }));
     const movs = []; let s = 0;
     const add = (n, m) => { s++; movs.push({ id: 'ex' + s, data: D(n), criadoEm: s, obs: '', ...m }); };
-    const rota = (itens, passos) => passos.forEach(([p, n], i) => i
-      ? add(n, { tipo: 'transferencia', origem: passos[i - 1][0], destino: p, itens: { ...itens } })
-      : add(n, { tipo: 'entrada', destino: p, motivo: 'Saldo inicial', itens: { ...itens } }));
-    rota({ 'vaca-parida': 110, 'bezerro-mamando': 56, 'bezerra-mamando': 52, touro: 4 }, [['af1', 95], ['af2', 67], ['af4', 38], ['af1', 9]]);
+    // `itens` é o que sobra no fim; os acontecimentos do caminho (dia, motivo, categoria, quantidade) são descontados do saldo inicial
+    const rota = (itens, passos, acont = []) => {
+      const tem = { ...itens };
+      for (const [, mot, c, q] of acont) tem[c] += mot === 'Nascimento' ? -q : q;
+      let onde = null;
+      for (const x of [...passos.map(([p, n]) => [n, p]), ...acont].sort((a, b) => b[0] - a[0] || a.length - b.length)) {
+        if (x.length === 2) { add(x[0], onde ? { tipo: 'transferencia', origem: onde, destino: x[1], itens: { ...tem } } : { tipo: 'entrada', destino: x[1], motivo: 'Saldo inicial', itens: { ...tem } }); onde = x[1]; continue; }
+        const [n, mot, c, q] = x, nasce = mot === 'Nascimento';
+        tem[c] += nasce ? q : -q;
+        add(n, { tipo: nasce ? 'entrada' : 'saida', [nasce ? 'destino' : 'origem']: onde, motivo: mot, itens: { [c]: q } });
+      }
+    };
+    rota({ 'vaca-parida': 110, 'bezerro-mamando': 56, 'bezerra-mamando': 52, touro: 4 }, [['af1', 95], ['af2', 67], ['af4', 38], ['af1', 9]],
+      [[88, 'Nascimento', 'bezerro-mamando', 6], [80, 'Nascimento', 'bezerra-mamando', 7], [71, 'Morte', 'bezerra-mamando', 1], [58, 'Nascimento', 'bezerro-mamando', 9], [49, 'Nascimento', 'bezerra-mamando', 8], [33, 'Nascimento', 'bezerro-mamando', 5], [30, 'Morte', 'vaca-parida', 1]]);
     rota({ 'novilha-13': 140 }, [['af3', 95], ['af6', 72], ['af5', 45], ['af3', 18]]);
-    rota({ 'vaca-solteira': 130, touro: 4 }, [['po1', 95], ['po3', 60], ['po2', 26]]);
-    rota({ 'garrote-13': 150 }, [['po4', 95], ['po5', 70], ['po4', 41], ['po1', 12]]);
-    rota({ 'vaca-parida': 150, 'bezerro-mamando': 74, 'bezerra-mamando': 72, touro: 5 }, [['pl1', 95], ['pl4', 58], ['pl1', 31], ['pl2', 4]]);
-    rota({ 'boi-25': 120 }, [['pl5', 95], ['pl3', 61], ['pl5', 35]]);
-    rota({ 'novilha-25': 95 }, [['se1', 95], ['se4', 50], ['se2', 20]]);
-    rota({ 'bezerro-desmamado': 88, 'bezerra-desmamada': 90 }, [['se3', 95], ['se5', 48], ['se3', 25], ['se1', 6]]);
+    rota({ 'vaca-solteira': 130, touro: 4 }, [['po1', 95], ['po3', 60], ['po2', 26]], [[40, 'Venda', 'vaca-solteira', 12], [34, 'Morte', 'vaca-solteira', 1]]);
+    rota({ 'garrote-13': 150 }, [['po4', 95], ['po5', 70], ['po4', 41], ['po1', 12]], [[50, 'Morte', 'garrote-13', 2]]);
+    rota({ 'vaca-parida': 150, 'bezerro-mamando': 74, 'bezerra-mamando': 72, touro: 5 }, [['pl1', 95], ['pl4', 58], ['pl1', 31], ['pl2', 4]],
+      [[90, 'Nascimento', 'bezerra-mamando', 8], [77, 'Nascimento', 'bezerro-mamando', 11], [64, 'Morte', 'bezerro-mamando', 2], [52, 'Nascimento', 'bezerra-mamando', 10], [40, 'Nascimento', 'bezerro-mamando', 7], [24, 'Nascimento', 'bezerra-mamando', 6], [22, 'Morte', 'bezerro-mamando', 1]]);
+    rota({ 'boi-25': 120 }, [['pl5', 95], ['pl3', 61], ['pl5', 35]], [[46, 'Confinamento', 'boi-25', 18]]);
+    rota({ 'novilha-25': 95 }, [['po2', 95], ['se1', 82], ['se4', 50], ['se2', 20]], [[65, 'Morte', 'novilha-25', 1]]);
+    rota({ 'bezerro-desmamado': 88, 'bezerra-desmamada': 90 }, [['se3', 95], ['se5', 48], ['se3', 25], ['se1', 6]], [[30, 'Venda', 'bezerro-desmamado', 15]]);
     add(14, { tipo: 'saida', origem: 'pl5', motivo: 'Morte', itens: { 'boi-25': 1 } });
     add(7, { tipo: 'saida', origem: 'af1', motivo: 'Morte', itens: { 'bezerro-mamando': 1 } });
     add(3, { tipo: 'categoria', origem: 'se1', para: 'novilha-13', itens: { 'bezerra-desmamada': 20 } });
@@ -267,6 +315,6 @@
     return { retiros, pastos, movs, categorias: CATEGORIAS.map(c => ({ ...c })) };
   }
 
-  const M = { dia, iso, soma, uaDe, calcular, permanencias, validar, novosErros, sugestoes, exemplo, CATEGORIAS, CAPINS, FONTE, ENTRADAS, SAIDAS, AJUSTES, MOTIVO, operacao };
+  const M = { dia, iso, soma, uaDe, calcular, permanencias, painel, validar, novosErros, sugestoes, exemplo, CATEGORIAS, CAPINS, FONTE, ENTRADAS, SAIDAS, AJUSTES, MOTIVO, operacao };
   if (typeof module !== 'undefined' && module.exports) module.exports = M; else raiz.Manejo = M;
 })(typeof self !== 'undefined' ? self : globalThis);

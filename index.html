@@ -99,11 +99,18 @@ fieldset{border:0;padding:0;margin:0}legend{padding:0;font-weight:700;font-size:
 .fzd{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(300px,100%),1fr));gap:22px 36px}.fzd form{display:grid;gap:12px;align-content:start;justify-items:start}.fzd label:not(.b){width:100%}.fzd .marca img{max-height:84px;max-width:260px}.arq{display:inline-flex;align-items:center;position:relative;overflow:hidden;cursor:pointer;font-size:16px}.arq input{position:absolute;inset:0;opacity:0;cursor:pointer}.arq:focus-within{outline:3px solid light-dark(#1d6fd1,#8dc0ff);outline-offset:2px}
 #portao{position:fixed;inset:0;z-index:20;background:var(--marca);overflow:auto;display:grid;place-items:center;padding:24px 16px}#portao form,#portao .cx{background:var(--bg);border-radius:8px;padding:26px 24px;width:min(400px,100%);display:grid;gap:16px}#portao h2{font-size:30px}#portao img{max-width:230px;max-height:90px;justify-self:center}#portao .marca{justify-self:stretch}
 .ok{color:light-dark(#22662e,#a8cf63);font-weight:600}
+.pn{display:grid;gap:34px;--s1:light-dark(#3d43b5,#8088f5);--s2:light-dark(#c2571f,#d9772f);--s3:light-dark(#2c7a39,#4f9d5c)}.pn .cab,.pn .nums{margin:0}.pn .nums{margin-top:-18px}.pn section>h2{font-size:27px;margin-bottom:4px}.pn h3{font-size:21px;margin-bottom:6px}
+.pn2{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(400px,100%),1fr));gap:24px 44px;margin-top:12px;align-items:start}
+.tp{list-style:none;margin:0 0 6px;padding:0}.tp button{width:100%;min-height:40px;padding:4px 0;border:0;background:none;display:grid;grid-template-columns:92px minmax(0,1fr) 68px;gap:0 12px;align-items:center;text-align:left;line-height:1.25}.tp button:hover{background:var(--soft)}.tp .np{font-weight:600;overflow-wrap:anywhere}.tp b{text-align:right;font-variant-numeric:tabular-nums}.tp em{grid-column:2/4;font-style:normal;font-size:14px;font-weight:600;color:var(--erro)}
+.tr{position:relative;height:22px;display:flex;align-items:center}.tr i{display:block;height:14px;background:var(--terra);border-radius:0 4px 4px 0}.tr u{position:absolute;top:0;bottom:0;width:2px;margin-left:-1px;background:var(--ink);box-shadow:0 0 0 2px var(--bg)}
+.leg{display:flex;flex-wrap:wrap;gap:4px 18px;margin-bottom:10px;font-size:15px}.leg span{display:flex;align-items:center;gap:7px}.leg i{width:12px;height:12px;border-radius:3px}.s1{background:var(--s1)}.s2{background:var(--s2)}.s3{background:var(--s3)}
+.cols{display:flex;gap:6px;min-width:min-content;padding-top:4px}.mes{flex:1 1 0;min-width:52px;max-width:110px;display:grid;gap:5px;text-align:center}.mes>div{height:158px;display:flex;align-items:flex-end;justify-content:center;gap:2px;border-bottom:1px solid var(--line)}.mes span{display:grid;justify-items:center;width:22px}.mes b{font-size:14px;font-weight:600;line-height:1.5}.mes i{display:block;width:22px;border-radius:4px 4px 0 0}.mes small{font-size:14px;color:var(--sub);white-space:nowrap}.mes:hover{background:var(--soft)}
+#dica{position:fixed;z-index:9;pointer-events:none;background:var(--ink);color:var(--bg);font-size:14px;font-weight:600;padding:6px 10px;border-radius:6px;max-width:280px;line-height:1.35}
 </style>
 
 <dialog id="dlg" aria-labelledby="dlgT"></dialog>
 <dialog id="conf"></dialog>
-<div id="avisos" role="status"></div>
+<div id="avisos" role="status"></div><div id="dica" hidden></div>
 <style>
 dialog{border:0;padding:0;background:var(--bg);color:var(--ink);width:min(560px,100%);max-width:none;box-shadow:0 12px 50px #0007}
 dialog::backdrop{background:#05051eb8}

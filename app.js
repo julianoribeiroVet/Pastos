@@ -13,13 +13,14 @@ const computador = () => matchMedia('(hover:hover) and (pointer:fine)').matches;
 const IC = {
   mov: '<path d="M4 8h13l-4-4M20 16H7l4 4"/>',
   mapa: '<path d="M3 5h8v7H3zM14 5h7v5h-7zM3 15h6v5H3zM12 13h9v7h-9z"/>',
+  painel: '<path d="M4 4v16h16M8 16v-4M12 16V7M16 16v-6"/>',
   rebanho: '<path d="M4 5c0 3 2 4 4 4h8c2 0 4-1 4-4M8 9c-1 6 1 11 4 11s5-5 4-11M10.500 16h3"/>',
   permanencias: '<path d="M12 7v5l3 2M4 12a8 8 0 1 0 2.500-5.800L4 8.500M4 4v4.500h4.500"/>',
   livro: '<path d="M5 4h14v16H5zM9 9h6M9 13h6M9 17h3"/>',
   cadastros: '<path d="M4 21V5M20 21V5M4 9h16M4 15h16M12 21V5"/>',
   config: '<path d="M4 7h9M17 7h3M4 17h3M11 17h9M13 4.500h4v5h-4zM7 14.500h4v5H7z"/>',
 };
-const TELAS = [['mapa', 'Pastos'], ['mov', 'Movimentação'], ['rebanho', 'Rebanho'], ['permanencias', 'Histórico dos pastos'], ['cadastros', 'Cadastros'], ['config', 'Configurações']];
+const TELAS = [['mapa', 'Pastos'], ['painel', 'Dashboard'], ['mov', 'Movimentação'], ['rebanho', 'Rebanho'], ['permanencias', 'Histórico dos pastos'], ['cadastros', 'Cadastros'], ['config', 'Configurações']];
 // Tudo o que se pode lançar. A chave é também a permissão dada em cada acesso; pc = só no computador
 const OPS = {
   pastos: { nome: 'Movimentação de pastos', curto: 'Entre pastos', tipo: 'transferencia', data: 'Data da movimentação', exp: 'Leva o gado de um pasto para outro no mesmo retiro.' },
@@ -36,12 +37,12 @@ const OPS = {
 };
 const VER = { rebanho: 'Rebanho por categoria', permanencias: 'Histórico dos pastos (entrada e saída)', livro: 'Livro de movimentos de todos', lotacao: 'UA e lotação (UA/ha)', avisos: 'Avisos e próximos pastos a liberar' };
 const SO_PC = { saldo: 'Saldo inicial', categoria: 'Mudar categoria', cadastrar: 'Cadastrar retiro e pasto', cadcat: 'Incluir, editar e excluir categoria', corrigir: 'Editar e excluir movimentos' };
-const PADRAO = { Campo: [...Object.keys(VER).filter(v => v !== 'livro'), 'pastos', 'nascimento', 'morte', 'refugo', 'ajuste'], 'Escritório': [...Object.keys(VER), ...Object.keys(OPS), 'cadastrar', 'corrigir'], Administrador: [] };
+const PADRAO = { Campo: [...Object.keys(VER).filter(v => v !== 'livro'), 'pastos', 'nascimento', 'morte', 'refugo', 'ajuste'], 'Escritório': [...Object.keys(VER), ...Object.keys(OPS), 'cadastrar', 'corrigir'], Gerente: [...Object.keys(VER), ...Object.keys(OPS).filter(o => !OPS[o].pc)], Administrador: [] };
 const SIT = { ocupado: 'Ocupado', descanso: 'Em descanso', pronto: 'Pronto', vedado: 'Vedado' };
 
 let G = null, N = null, modo = null, dl = null; // G = dados no aparelho, N = nuvem; modo: 'exemplo' ou 'nuvem'
 let acessos = null, instalar = null;
-const ui = { tela: 'mapa', retiro: '', sit: '', posicao: '', perm: 'todas', cat: '', de: '', ateF: '', tipoL: '', limite: 200 };
+const ui = { tela: 'mapa', retiro: '', sit: '', posicao: '', perm: 'todas', cat: '', de: '', ateF: '', tipoL: '', limite: 200, per: '12m' };
 let form = null;   // lançamento aberto
 let aberto = null; // pasto aberto
 
@@ -56,6 +57,7 @@ const dados = () => {
 // O que a pessoa pode ver e fazer, conforme o acesso dela. O banco confere de novo cada lançamento.
 const papel = () => G.perfil?.papel || 'Campo', admin = () => papel() === 'Administrador', tem = p => admin() || !!G.perfil?.permissoes?.includes(p);
 const pode = op => tem(op) && (!OPS[op].pc || computador()), podeCad = () => computador() && tem('cadastrar'), podeCat = () => computador() && tem('cadcat'), podeCorrigir = () => computador() && tem('corrigir'), criaRetiro = () => podeCad() && (admin() || G.perfil?.todos);
+const VE_PAINEL = ['Administrador', 'Gerente', 'Escritório'], podePainel = () => computador() && VE_PAINEL.includes(papel()); // Campo não vê o Dashboard
 const ENTRA = ['nascimento', 'refugo', 'entconf'], SAI = ['morte', 'venda', 'confinamento'], ENTSAI = [...ENTRA, ...SAI];
 const ret = (d, id) => d.retiros.find(r => r.id === id)?.nome ?? 'Sem retiro';
 const pas = (d, id) => { const p = d.pastos.find(x => x.id === id), f = !p && d.destinos.find(x => x.id === id); return p ? p.nome : f ? `${f.nome} (${f.retiroNome})` : 'outro retiro'; };
@@ -99,7 +101,7 @@ function desenha() {
   if (sel.dataset.h !== html) { sel.innerHTML = html; sel.dataset.h = html; }
   sel.value = ui.retiro;
   faixa();
-  const cad = podeCad() || podeCat(), some = { rebanho: !tem('rebanho'), permanencias: !tem('permanencias'), cadastros: !cad };
+  const cad = podeCad() || podeCat(), some = { painel: !podePainel(), rebanho: !tem('rebanho'), permanencias: !tem('permanencias'), cadastros: !cad };
   if (ui.tela === 'livro') ui.tela = 'mov';
   if (some[ui.tela]) ui.tela = 'mapa';
   for (const t in some) $('lado').querySelector(`[data-t=${t}]`).hidden = some[t];
@@ -107,7 +109,7 @@ function desenha() {
   $('topo').hidden = ui.tela === 'cadastros' || ui.tela === 'config'; sel.parentNode.hidden = d.retiros.length < 2; $('bTransf').parentNode.hidden = ui.tela === 'mov';
   const foco = document.activeElement?.id, pos = foco && tela.contains(document.activeElement) ? foco : null;
   if (!d.pastos.length && ui.tela !== 'cadastros' && ui.tela !== 'config') tela.innerHTML = vazio(d);
-  else tela.innerHTML = { mapa, mov, rebanho, permanencias, cadastros, config }[ui.tela](d, r);
+  else tela.innerHTML = { mapa, painel, mov, rebanho, permanencias, cadastros, config }[ui.tela](d, r);
   if (pos) $(pos)?.focus({ preventScroll: true });
 }
 const vazio = () => !G.ultimo ? '<p class="sub">Baixando os dados do retiro…</p>' : `<div class="vazio"><h2>${podeCad() ? 'Comece pelos cadastros' : 'Nenhum pasto liberado ainda'}</h2>${podeCad()
@@ -142,6 +144,37 @@ function mapa(d, r) {
   }).join('')}<p class="sub">${computador() ? 'Clique em um pasto para ver os detalhes e lançar.' : 'Toque em um pasto para transferir o gado ou corrigir as quantidades.'}</p></div>
   <aside class="lado2"${tem('avisos') ? '' : ' hidden'}><div><h2>Precisa de atenção</h2>${av.length || r.erros.length ? `<ul class="lst">${r.erros.map(x => `<li><button data-a="ir" data-v="mov"><b class="err">Saldo negativo</b> em ${esc(pas(d, x.pasto))}, ${dt(x.data)}. Confira os movimentos.</button></li>`).join('')}${av.map(([e, a]) => `<li><button data-a="pasto" data-v="${esc(e.p.id)}"><b>${esc(e.p.nome)}</b>: ${textoAviso(a)}.</button></li>`).join('')}</ul>` : '<p class="sub" style="margin-bottom:26px">Nenhum pasto fora dos limites cadastrados.</p>'}${semLim ? `<p class="sub" style="margin:-14px 0 26px">${num(semLim)} pasto(s) sem limite de ocupação ou de lotação no cadastro não geram esse aviso.</p>` : ''}</div>
   <div><h2>Próximos a liberar</h2>${desc.length ? `<ul class="lst">${desc.slice(0, 5).map(e => `<li><button data-a="pasto" data-v="${esc(e.p.id)}"><b>${esc(e.p.nome)}</b> em ${dias(e.p.descansoMin - e.descanso)}, ${dt(M.iso(M.dia(hoje()) + e.p.descansoMin - e.descanso))}</button></li>`).join('')}</ul>` : `<p class="sub">Nenhum pasto em descanso. ${pr.length ? 'Já há ' + num(pr.length) + ' pronto(s).' : ''}</p>`}</div></aside></div>`;
+}
+
+/* ---------- dashboard (só no computador) ---------- */
+const PER = { mes: 'Este mês', '3m': 'Últimos 3 meses', '12m': 'Últimos 12 meses', ano: 'Este ano', tudo: 'Desde o início' };
+const MES = ['jan', 'fev', 'mar', 'abr', 'mai', 'jun', 'jul', 'ago', 'set', 'out', 'nov', 'dez'], mesTx = k => MES[+k.slice(5) - 1] + '/' + k.slice(2, 4);
+function desdeQuando() {
+  const h = hoje(), [y, m] = h.split('-').map(Number), volta = n => { const t = y * 12 + m - 1 - n; return Math.floor(t / 12) + '-' + String(t % 12 + 1).padStart(2, '0') + '-01'; };
+  return { mes: volta(0), '3m': volta(2), '12m': volta(11), ano: y + '-01-01', tudo: '0000-01-01' }[ui.per];
+}
+const nomeRet = (d, id) => d.retiros.find(x => x.id === id)?.nome || d.destinos.find(x => x.retiro === id)?.retiroNome || 'Outro retiro';
+// Colunas por mês. series = [[chave, nome no plural, classe da cor]]
+function colunas(meses, series) {
+  const max = Math.max(1, ...meses.flatMap(m => series.map(([k]) => m[k])));
+  return `<div class="scroll"><div class="cols">${meses.map(m => { const t = mesTx(m.mes) + ': ' + series.map(([k, n]) => num(m[k]) + ' ' + n).join(', '); return `<div class="mes" role="img" tabindex="0" aria-label="${t}" data-dica="${t}"><div>${series.map(([k, , c]) => `<span><b>${m[k] ? num(m[k]) : ''}</b><i class="${c}" style="height:${m[k] ? Math.max(2, Math.round(130 * m[k] / max)) : 0}px"></i></span>`).join('')}</div><small>${mesTx(m.mes)}</small></div>`; }).join('')}</div></div>`;
+}
+const resumoPainel = (d, r) => M.painel(d, r, desdeQuando(), hoje(), ui.retiro);
+const COLS = [['nascimento', 'Nascimentos'], ['morte', 'Mortes'], ['venda', 'Vendas'], ['confinamento', 'Foi para confinamento'], ['entconf', 'Voltou do confinamento'], ['refugo', 'Refugo de cocho'], ['trocas', 'Mudanças de pasto'], ['veio', 'Veio de outro retiro'], ['foi', 'Foi para outro retiro']];
+function painel(d, r) {
+  const x = resumoPainel(d, r), t = x.tot, z = n => n ? num(n) : '<span class="sub">0</span>', R = d.retiros.filter(q => x.retiros[q.id]);
+  const teto = Math.max(1, ...x.tempo.flatMap(q => q.agora.slice(0, 5).flatMap(a => [a.dias, a.max || 0]))), pc = n => Math.round(1000 * n / teto) / 10;
+  const cs = d.categorias.filter(c => x.cats[c.id]), cols = COLS.filter(([k]) => ['nascimento', 'morte', 'trocas', 'veio', 'foi'].includes(k) || t[k]), vezes = n => n === 1 ? '1 vez' : num(n) + ' vezes';
+  const faixaT = a => `<li><button data-a="pasto" data-v="${esc(a.id)}" data-dica="${cabs(a.total)} desde ${dt(a.entrada)}${a.max ? '. Limite de ' + dias(a.max) : ''}"><span class="np">${esc(pas(d, a.id))}</span><span class="tr"><i style="width:${Math.max(pc(a.dias), .6)}%"></i>${a.max ? `<u style="left:${pc(a.max)}%"></u>` : ''}</span><b>${dias(a.dias)}</b>${a.max && a.dias > a.max ? `<em>${dias(a.dias - a.max)} acima do limite</em>` : ''}</button></li>`;
+  const bloco = q => `<section><h3>${esc(ret(d, q.retiro))}</h3>${q.agora.length ? `<ul class="tp">${q.agora.slice(0, 5).map(faixaT).join('')}</ul>` : '<p class="sub">Nenhum pasto com gado agora.</p>'}${q.maior ? `<p class="sub">Maior ocupação no período: <b>${esc(pas(d, q.maior.id))}</b>, ${dias(q.maior.dias)}, ${q.maior.saida ? `de ${dt(q.maior.entrada)} a ${dt(q.maior.saida)}` : `desde ${dt(q.maior.entrada)}, ainda com gado`}.</p>` : ''}</section>`;
+  return `<div class="pn"><div class="cab"><h2>Dashboard${ui.retiro ? ' de ' + esc(ret(d, ui.retiro)) : ''}</h2><label for="per" style="flex-basis:200px">Período<select id="per">${Object.entries(PER).map(([v, n]) => `<option value="${v}"${ui.per === v ? ' selected' : ''}>${n}</option>`).join('')}</select></label>${dl ? '<button class="b" data-a="csvPainel">Baixar planilha</button>' : ''}</div>
+  <div class="nums"><div><b>${num(t.nascimento)}</b>${t.nascimento === 1 ? 'nascimento' : 'nascimentos'}</div><div><b>${num(t.morte)}</b>${t.morte === 1 ? 'morte' : 'mortes'}</div><div><b>${num(t.trocas)}</b>${t.trocas === 1 ? 'mudança' : 'mudanças'} de pasto</div><div><b>${num(t.mudancas)}</b>${t.mudancas === 1 ? 'mudança' : 'mudanças'} de retiro</div></div>
+  <section><h2>Maior tempo no pasto</h2><p class="sub">Os pastos há mais dias com gado em cada retiro, hoje. O traço marca a ocupação máxima do cadastro.</p><div class="pn2">${x.tempo.map(bloco).join('')}</div></section>
+  <section><h2>Nascimentos e mortes</h2>${cs.length ? `<div class="pn2 pnl"><div><p class="leg"><span><i class="s1"></i>Nascimentos</span><span><i class="s2"></i>Mortes</span><span class="sub">cabeças por mês</span></p>${colunas(x.meses, [['nascimento', 'nascimentos', 's1'], ['morte', 'mortes', 's2']])}</div>
+  <table><thead><tr><th>Categoria</th><th class="r">Nascimentos</th><th class="r">Mortes</th></tr></thead><tbody>${cs.map(c => `<tr><td>${esc(c.nome)}</td><td class="r">${z(x.cats[c.id].nascimento)}</td><td class="r">${z(x.cats[c.id].morte)}</td></tr>`).join('')}<tr class="tot"><td>Total</td><td class="r">${num(t.nascimento)}</td><td class="r">${num(t.morte)}</td></tr></tbody></table></div>` : '<p class="sub">Nenhum nascimento ou morte lançado neste período.</p>'}</section>
+  <section><h2>Movimentações</h2>${t.trocas + t.mudancas ? `<div class="pn2 pnl"><div><p class="leg"><span class="sub">Mudanças de pasto e de retiro por mês</span></p>${colunas(x.meses, [['mov', 'movimentações', 's3']])}</div>
+  <div><h3>Entre retiros</h3>${x.fluxos.length ? `<table><thead><tr><th>Saiu de</th><th>Foi para</th><th class="r">Vezes</th><th class="r">Cabeças</th></tr></thead><tbody>${x.fluxos.slice(0, 12).map(f => `<tr><td>${esc(nomeRet(d, f.de))}</td><td>${esc(nomeRet(d, f.para))}</td><td class="r">${num(f.vezes)}</td><td class="r">${num(f.cab)}</td></tr>`).join('')}</tbody></table>` : '<p class="sub">Nenhum gado mudou de retiro neste período.</p>'}</div></div>` : '<p class="sub">Nenhuma mudança de pasto ou de retiro neste período.</p>'}</section>
+  <section><h2>Resumo por retiro</h2><div class="scroll"><table id="tPainel"><thead><tr><th>Retiro</th>${cols.map(([, n]) => `<th class="r">${n}</th>`).join('')}</tr></thead><tbody>${R.map(q => `<tr><td style="white-space:nowrap"><b>${esc(q.nome)}</b></td>${cols.map(([k]) => `<td class="r">${z(x.retiros[q.id][k])}${k === 'trocas' && x.retiros[q.id].trocas ? `<br><span class="sub">${cabs(x.retiros[q.id].trocasCab)}</span>` : ''}</td>`).join('')}</tr>`).join('')}${R.length > 1 ? `<tr class="tot"><td>Total</td>${cols.map(([k]) => `<td class="r">${num(t[k])}</td>`).join('')}</tr>` : ''}</tbody></table></div><p class="sub" style="margin-top:10px">Números em cabeças. Em Mudanças de pasto, quantas vezes o gado mudou e, embaixo, as cabeças somadas: o mesmo animal conta de novo a cada mudança. Saldo inicial, correção de quantidade e mudança de categoria não entram.</p></section></div>`;
 }
 
 function rebanho(d) {
@@ -432,8 +465,21 @@ async function salvaColar() {
 }
 
 /* ---------- marca, situação do envio e porta de entrada ---------- */
-const USU = { Administrador: 'Vê e faz tudo, em todos os retiros, e libera os acessos.', 'Escritório': 'Já marca tudo. Desmarque abaixo o que esta pessoa não deve ver ou lançar.', Campo: 'Já marca o uso de campo. Marque ou desmarque abaixo o que precisar.' };
-const logo = c => /^data:image\//.test(c?.logo || '') ? c.logo : 'icons/logo-branca.png', classeLogo = c => logo(c).startsWith('data:') ? 'marca' : 'marca clara', fazenda = c => c?.nome || 'JS Rural';
+const USU = { Administrador: 'Vê e faz tudo, em todos os retiros, e libera os acessos.', Gerente: 'Vê tudo, com o Dashboard no computador, e lança as movimentações. Cadastrar e corrigir só se você marcar abaixo.', 'Escritório': 'Já marca tudo e vê o Dashboard no computador. Desmarque abaixo o que esta pessoa não deve ver ou lançar.', Campo: 'Já marca o uso de campo. Não vê o Dashboard. Marque ou desmarque abaixo o que precisar.' };
+// Logo clara com fundo transparente vai sobre o azul da marca; as outras, sobre branco
+function claraTransp(img) {
+  const c = document.createElement('canvas'); c.width = 120; c.height = 60; const x = c.getContext('2d', { willReadFrequently: true }); x.drawImage(img, 0, 0, 120, 60);
+  const p = x.getImageData(0, 0, 120, 60).data; let vazio = 0, n = 0, luz = 0;
+  for (let i = 0; i < p.length; i += 4) { if (p[i + 3] < 40) vazio++; else if (p[i + 3] > 200) { n++; luz += (p[i] * .3 + p[i + 1] * .59 + p[i + 2] * .11) / 255; } }
+  return vazio > 720 && n > 0 && luz / n > .72;
+}
+const claras = new Map();
+function ehClara(src) {
+  if (!src.startsWith('data:')) return true;
+  if (!claras.has(src)) { claras.clear(); claras.set(src, true); const i = new Image(); i.onload = () => { if (!claraTransp(i)) { claras.set(src, false); telaPorta = ''; desenha(); } }; i.src = src; }
+  return claras.get(src);
+}
+const logo = c => /^data:image\//.test(c?.logo || '') ? c.logo : 'icons/logo-branca.png', classeLogo = c => ehClara(logo(c)) ? 'marca clara' : 'marca', fazenda = c => c?.nome || 'JS Rural';
 function situacaoEnvio() {
   const n = G.fila.length, q = n === 1 ? '1 lançamento' : num(n) + ' lançamentos';
   return G.recusados.length ? ['ruim', 'Há lançamento não aceito'] : G.estado === 'login' ? ['ruim', n ? q + ' esperando você entrar' : 'Entre de novo para atualizar'] : G.estado === 'rede' ? ['off', n ? 'Sem sinal, ' + q + ' no aparelho' : 'Sem sinal'] : n ? ['off', 'Enviando ' + q] : G.ultimo ? ['', 'Tudo enviado'] : ['off', 'Atualizando…'];
@@ -589,7 +635,7 @@ async function reduz(arq) {
   for (let larg = 640; larg > 100; larg *= .7) {
     const k = Math.min(1, larg / i.naturalWidth, larg / 2 / i.naturalHeight), c = document.createElement('canvas');
     c.width = Math.max(1, Math.round(i.naturalWidth * k)); c.height = Math.max(1, Math.round(i.naturalHeight * k));
-    const x = c.getContext('2d'); x.fillStyle = '#fff'; x.fillRect(0, 0, c.width, c.height); x.drawImage(i, 0, 0, c.width, c.height);
+    const x = c.getContext('2d'); if (!claraTransp(i)) { x.fillStyle = '#fff'; x.fillRect(0, 0, c.width, c.height); } x.drawImage(i, 0, 0, c.width, c.height);
     const d = c.toDataURL('image/png'); if (d.length < 250000) return d;
   }
   throw 0;
@@ -602,6 +648,7 @@ async function baixa(nome, linhas) {
 }
 const dc = s => s ? s.slice(8, 10) + '/' + s.slice(5, 7) + '/' + s.slice(0, 4) : '';
 const tabPerm = (d, r) => [['Retiro', 'Pasto', 'Data da entrada', 'Data da saída', 'Dias', 'Categoria animal', 'Quantidade', 'Origem', 'Destino'], ...linhasPerm(d, r).flatMap(l => d.categorias.filter(c => l.cab[c.id]).map(c => [ret(d, l.retiro), pas(d, l.pasto), dc(l.entrada), dc(l.saida), diasPerm(l), c.nome, l.cab[c.id], veioDe(d, l), saiPara(d, l)]))];
+const tabPainel = (d, r) => { const x = resumoPainel(d, r), q = id => x.tempo.find(y => y.retiro === id); return [['Retiro', ...COLS.map(c => c[1]), 'Cabeças nas mudanças de pasto', 'Pasto há mais tempo com gado', 'Dias', 'Maior ocupação no período', 'Dias da maior ocupação'], ...d.retiros.filter(y => x.retiros[y.id]).map(y => { const v = x.retiros[y.id], a = q(y.id).agora[0], m = q(y.id).maior; return [y.nome, ...COLS.map(([k]) => v[k]), v.trocasCab, a ? pas(d, a.id) : '', a ? a.dias : '', m ? pas(d, m.id) : '', m ? m.dias : '']; })]; };
 const tabLivro = d => [['Data', 'Tipo', 'Origem', 'Destino', 'Categoria', 'Nova categoria', 'Quantidade', 'Motivo', 'Observação', 'Lançado por'], ...linhasLivro(d).flatMap(m => Object.entries(m.itens).map(([c, q]) => [dc(m.data), nomeOp(d, m), m.origem ? lado(d, m, 'origem') : '', m.destino ? lado(d, m, 'destino') : '', cat(d, c), m.para ? cat(d, m.para) : '', q, m.motivo || '', m.obs || '', m.autor || '']))];
 
 /* ---------- ações ---------- */
@@ -626,15 +673,19 @@ const AC = {
   excluir: v => { const m = dados().movs.find(x => x.id === v); if (m) tiraMov(m); },
   cad: (v, b) => abreCad(b.dataset.t, v), apagaCad, excluiCat, colar: abreColar,
   csvPerm: () => { const d = dados(); baixa('entradas_e_saidas_' + hoje() + '.csv', tabPerm(d, M.calcular(d, hoje()))); },
+  csvPainel: () => { const d = dados(); baixa('dashboard_' + hoje() + '.csv', tabPainel(d, M.calcular(d, hoje()))); },
   csvLivro: () => baixa('movimentos_' + hoje() + '.csv', tabLivro(dados())),
   csvRebanho: () => baixa('rebanho_' + (ui.posicao || hoje()) + '.csv', [...$('tReb').rows].map(l => [...l.cells].map((c, i) => i && l.rowIndex ? (c.textContent ? Number(c.textContent.replace(/\./g, '').replace(',', '.')) : '') : c.textContent))),
   copia: () => baixa('copia_manejo_de_pastos_' + hoje() + '.json', JSON.stringify(dados(), null, 1)),
 };
-$('lado').insertAdjacentHTML('beforeend', TELAS.map(([v, t]) => `<button class="${v === 'config' ? 'so-pc' : ''}" data-a="ir" data-t="${v}" data-v="${v}"><svg viewBox="0 0 24 24" aria-hidden="true">${IC[v]}</svg>${t}</button>`).join(''));
+$('lado').insertAdjacentHTML('beforeend', TELAS.map(([v, t]) => `<button class="${v === 'config' || v === 'painel' ? 'so-pc' : ''}" data-a="ir" data-t="${v}" data-v="${v}"><svg viewBox="0 0 24 24" aria-hidden="true">${IC[v]}</svg>${t}</button>`).join(''));
 document.addEventListener('click', e => { const b = e.target.closest('[data-a]'); if (b && (modo || b.closest('#portao'))) { e.preventDefault(); AC[b.dataset.a](b.dataset.v, b); } else if (e.target === dlg && !gravando && !form && !dlg.querySelector('form')) dlg.close(); });
 $('lado').querySelector('[data-t=mov]').insertAdjacentHTML('afterend', '<div class="subm"><button id="smPastos" data-a="op" data-v="pastos">Movimentação de pastos</button><button id="smRetiros" data-a="op" data-v="retiros">Movimentar de Retiros</button><button id="smES" data-a="entsai">Entrada e saída</button></div>');
 tela.addEventListener('input', e => { if (e.target.id === 'zNome') rascNome = e.target.value; });
 tela.addEventListener('submit', e => { e.preventDefault(); if (e.target.id === 'fNome') salvaNome(); });
+// explicação das barras do dashboard, com o mouse ou pelo teclado
+const dica = e => { const x = e.type === 'focusout' || e.type === 'pointerleave' ? null : e.target.closest?.('[data-dica]'), D = $('dica'); D.hidden = !x; if (!x) return; D.textContent = x.dataset.dica; const c = x.getBoundingClientRect(), w = D.offsetWidth, h = D.offsetHeight, m = e.type === 'focusin' ? [c.left + c.width / 2, c.top] : [e.clientX, e.clientY]; D.style.left = Math.max(8, Math.min(innerWidth - w - 8, m[0] - w / 2)) + 'px'; D.style.top = (m[1] - h - 12 < 8 ? m[1] + 18 : m[1] - h - 12) + 'px'; };
+for (const t of ['pointermove', 'pointerleave', 'focusin', 'focusout']) tela.addEventListener(t, dica); tela.addEventListener('click', () => { $('dica').hidden = true; });
 $('fRetiro').onchange = e => { ui.retiro = e.target.value; desenha(); };
 // data digitada dispara a cada tecla: guarda o valor e só redesenha depois da pausa
 let espData, espTela;
@@ -693,7 +744,7 @@ $('lado').insertAdjacentHTML('beforeend', '<div id="est"><div class="est"></div>
 async function liga() {
   if (!window.MP_CONFIG) {
     const p = (id, nome, papel, retiros) => ({ id, nome, login: id, papel, todos: papel === 'Administrador', retiros, permissoes: PADRAO[papel], ativo: true, trocaSenha: false });
-    N = Sync.Exemplo(M.exemplo(hoje()), [p('administrador', 'Administrador', 'Administrador', []), p('escritorio', 'Escritório Água Funda e Pontal', 'Escritório', ['af', 'po']), p('campo.aguafunda', 'Campo Água Funda', 'Campo', ['af']), p('campo.pontal', 'Campo Pontal', 'Campo', ['po']), p('campo.placa', 'Campo Placa', 'Campo', ['pl']), p('campo.seringa', 'Campo Seringa', 'Campo', ['se'])]);
+    N = Sync.Exemplo(M.exemplo(hoje()), [p('administrador', 'Administrador', 'Administrador', []), p('gerente', 'Gerente', 'Gerente', ['af', 'po', 'pl', 'se']), p('escritorio', 'Escritório Água Funda e Pontal', 'Escritório', ['af', 'po']), p('campo.aguafunda', 'Campo Água Funda', 'Campo', ['af']), p('campo.pontal', 'Campo Pontal', 'Campo', ['po']), p('campo.placa', 'Campo Placa', 'Campo', ['pl']), p('campo.seringa', 'Campo Seringa', 'Campo', ['se'])]);
     G = Sync.Guarda(Sync.Memoria(), N, mudou); await G.abrir('administrador'); await G.sincronizar(); modo = 'exemplo';
     window.claude?.use?.('downloads').then(x => { dl = x; desenha(); }, () => {});
   } else {
