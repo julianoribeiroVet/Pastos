@@ -16,6 +16,7 @@
 <style>
 @font-face{font-family:Barlow;font-weight:400;font-display:swap;src:url(fontes/barlow-400.woff2) format('woff2')}@font-face{font-family:Barlow;font-weight:500;font-display:swap;src:url(fontes/barlow-500.woff2) format('woff2')}@font-face{font-family:Barlow;font-weight:600;font-display:swap;src:url(fontes/barlow-600.woff2) format('woff2')}@font-face{font-family:Barlow;font-weight:700;font-display:swap;src:url(fontes/barlow-700.woff2) format('woff2')}@font-face{font-family:"Barlow Condensed";font-weight:700;font-display:swap;src:url(fontes/condensed-700.woff2) format('woff2')}
 :root{color-scheme:light dark;--bg:light-dark(#fff,#0c0c20);--ink:light-dark(#11112b,#ededf8);--sub:light-dark(#54576f,#a9acc9);--line:light-dark(#d9dbe8,#2c2d4a);--soft:light-dark(#f1f2fa,#17182f);--marca:#00003c;--terra:#9a4526;--palha:#ecd47c;--broto:#a8cf63;--pasto:#2c7a39;--acao:light-dark(#00003c,#b7bdff);--acaotx:light-dark(#fff,#00003c);--erro:light-dark(#a3161b,#ff9b93)}
+@media(prefers-color-scheme:light){:root[data-forcado]{--palha:#75621a;--broto:#557320}:root[data-forcado] :is(.b.p,.tabs button[aria-pressed=true]){background:#3d43b5;border-color:#3d43b5;color:#fff}:root[data-forcado] .bar{background:#ffffff40}:root[data-forcado] .bar i{background:#d9e8a8}:root[data-forcado] .i-descanso{background:#6a6a1c}}
 :root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
 *{box-sizing:border-box;min-width:0}
 html,body{height:100%}
@@ -34,12 +35,17 @@ th{font-size:14px;color:var(--sub);font-weight:600}.r{text-align:right;font-vari
 @media(max-width:1100px){.stack thead{display:none}.stack tr{display:grid;padding-block:10px;border-bottom:1px solid var(--line)}.stack td{display:flow-root;border:0;padding:3px 0;padding-inline-start:8em;text-align:start}.stack td::before{content:attr(data-l);float:inline-start;width:7.5em;margin-inline-start:-8em;color:var(--sub);font-size:14px}.stack td:empty{display:none}}
 </style>
 <script>new MutationObserver(()=>{for(const c of document.querySelectorAll('.stack td:not([data-l])')){let i=0,p=c;while(p=p.previousElementSibling)i+=p.colSpan;c.dataset.l=c.closest('table').rows[0].cells[i]?.textContent||''}}).observe(document,{childList:true,subtree:true})</script>
+<script>
+// Alguns Androids escurecem a página à força e apagam textos. Percebendo isso, o app usa cores que continuam legíveis.
+(() => { const r = document.documentElement, t = document.createElement('div'); t.style.cssText = 'display:none;background-color:canvas;color-scheme:light'; r.append(t);
+  if (getComputedStyle(t).backgroundColor !== 'rgb(255, 255, 255)') r.dataset.forcado = ''; t.remove(); })();
+</script>
 </head>
 <body>
 <style>
 #app{min-height:100%;display:grid;grid-template-columns:232px minmax(0,1fr)}
 #lado{background:var(--marca);color:#fff;padding:16px 12px;position:sticky;top:0;height:100vh;overflow-y:auto;display:flex;flex-direction:column;gap:4px}
-.marca{background:#fff;border-radius:6px;padding:12px;display:grid;place-items:center}.marca img{display:block;max-width:100%;max-height:74px}#lado h1{font-size:25px;padding:14px 10px 2px}#lado h1+p{padding:0 10px 14px;color:#c9ccf0;font-size:15px}
+.marca{background:#fff;border-radius:6px;padding:12px;display:grid;place-items:center}.marca img{display:block;max-width:100%;max-height:74px}.marca{color-scheme:only light}.marca.clara{background:var(--marca)}#lado h1{font-size:25px;padding:14px 10px 2px}#lado h1+p{padding:0 10px 14px;color:#c9ccf0;font-size:15px}
 #barra{display:none}#est{margin-top:auto;padding:12px 10px 0;font-size:15px;line-height:1.35}.est{display:flex;align-items:flex-start;gap:9px}.est i{width:11px;height:11px;border-radius:50%;flex:none;margin-top:5px;background:#5fd07a}.est.off i{background:#f2b84b}.est.ruim i{background:#ff8d84}
 #lado button{display:flex;align-items:center;gap:12px;min-height:48px;padding:0 12px;border:0;border-radius:6px;background:none;color:inherit;font-weight:500;text-align:left}
 #lado button[aria-current=page]{background:#fff;color:#00003c;font-weight:700}
@@ -50,14 +56,14 @@ th{font-size:14px;color:var(--sub);font-weight:600}.r{text-align:right;font-vari
 #topo label{flex:0 1 230px;font-size:14px;color:var(--sub)}#topo select{color:var(--ink)}#topo div{margin-left:auto;display:flex;gap:10px;flex-wrap:wrap}
 #faixa{background:light-dark(#e3e5f6,#22244a);padding:10px 16px;display:flex;flex-wrap:wrap;gap:8px 16px;align-items:center;margin-inline:calc(-1*clamp(16px,2.6vw,36px))}
 #faixa span{flex:1 1 240px}#faixa label{display:flex;align-items:center;gap:8px;font-size:15px}#faixa select{width:auto;min-height:44px}
-@media(max-width:860px){#app{display:block}.so-pc,.subm,#lado .marca,#lado h1+p,#est{display:none!important}#barra{display:flex;align-items:center;gap:12px;background:var(--marca);color:#fff;padding:max(8px,env(safe-area-inset-top)) 16px 8px;position:sticky;top:0;z-index:4}#barra .marca{padding:6px 10px;flex:none}#barra .marca img{max-height:34px;max-width:132px}#barra .est{flex:1;font-size:14px;line-height:1.2;align-items:center}#barra .est i{margin:0}#barra button{width:46px;height:46px;border:0;background:none;color:#fff}#barra svg{width:25px;height:25px;fill:none;stroke:currentColor;stroke-width:1.9;stroke-linejoin:round;stroke-linecap:round}
+@media(max-width:860px){#app{display:block}.so-pc,.subm,#lado .marca,#lado h1+p,#est{display:none!important}#barra{display:flex;align-items:center;gap:12px;background:var(--marca);color:#fff;padding:max(8px,env(safe-area-inset-top)) 16px 8px;position:sticky;top:0;z-index:4}#barra .marca{padding:6px 10px;flex:none}#barra .marca img{max-height:34px;max-width:132px}#barra .marca.clara{padding:2px 0}#barra .marca.clara img{max-height:46px;max-width:150px}#barra .est{flex:1;font-size:14px;line-height:1.2;align-items:center}#barra .est i{margin:0}#barra button{width:46px;height:46px;border:0;background:none;color:#fff}#barra svg{width:25px;height:25px;fill:none;stroke:currentColor;stroke-width:1.9;stroke-linejoin:round;stroke-linecap:round}
 #lado{position:fixed;z-index:5;inset:auto 0 0;height:auto;flex-direction:row;padding:4px 4px max(4px,env(safe-area-inset-bottom));gap:2px}#lado h1{display:none}
 #lado button{flex:1;flex-direction:column;gap:2px;justify-content:center;min-height:54px;padding:4px 2px;font-size:13px;line-height:1.1;text-align:center}#lado svg{width:22px;height:22px}#miolo{padding-bottom:96px}
 #topo label{flex:1 1 130px}#topo div{margin:0;flex:1 1 auto}#topo div .b{flex:1;padding-inline:12px}}
 </style>
-<header id="barra"><div class="marca"><img alt="" src="icons/logo.png"></div><div class="est"></div><button data-a="ir" data-v="config" aria-label="Configurações"></button></header>
+<header id="barra"><div class="marca clara"><img alt="" src="icons/logo-branca.png"></div><div class="est"></div><button data-a="ir" data-v="config" aria-label="Configurações"></button></header>
 <div id="app">
-<nav id="lado" aria-label="Telas"><div class="marca"><img alt="" src="icons/logo.png"></div><h1>Manejo de pastos</h1><p class="fz"></p></nav>
+<nav id="lado" aria-label="Telas"><div class="marca clara"><img alt="" src="icons/logo-branca.png"></div><h1>Manejo de pastos</h1><p class="fz"></p></nav>
 <main id="miolo">
 <div id="faixa" hidden></div>
 <div id="topo"><label for="fRetiro">Retiro<select id="fRetiro"></select></label><div><button class="b" id="bEntrada" data-a="entsai">Entrada e saída</button><button class="b p" id="bTransf" data-a="op" data-v="pastos">Movimentar pasto</button></div></div>

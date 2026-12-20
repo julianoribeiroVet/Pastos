@@ -433,13 +433,13 @@ async function salvaColar() {
 
 /* ---------- marca, situação do envio e porta de entrada ---------- */
 const USU = { Administrador: 'Vê e faz tudo, em todos os retiros, e libera os acessos.', 'Escritório': 'Já marca tudo. Desmarque abaixo o que esta pessoa não deve ver ou lançar.', Campo: 'Já marca o uso de campo. Marque ou desmarque abaixo o que precisar.' };
-const logo = c => /^data:image\//.test(c?.logo || '') ? c.logo : 'icons/logo.png', fazenda = c => c?.nome || 'JS Rural';
+const logo = c => /^data:image\//.test(c?.logo || '') ? c.logo : 'icons/logo-branca.png', classeLogo = c => logo(c).startsWith('data:') ? 'marca' : 'marca clara', fazenda = c => c?.nome || 'JS Rural';
 function situacaoEnvio() {
   const n = G.fila.length, q = n === 1 ? '1 lançamento' : num(n) + ' lançamentos';
   return G.recusados.length ? ['ruim', 'Há lançamento não aceito'] : G.estado === 'login' ? ['ruim', n ? q + ' esperando você entrar' : 'Entre de novo para atualizar'] : G.estado === 'rede' ? ['off', n ? 'Sem sinal, ' + q + ' no aparelho' : 'Sem sinal'] : n ? ['off', 'Enviando ' + q] : G.ultimo ? ['', 'Tudo enviado'] : ['off', 'Atualizando…'];
 }
 function marca(d) {
-  for (const i of document.querySelectorAll('.marca img')) if (i.getAttribute('src') !== logo(d.config)) i.src = logo(d.config);
+  for (const i of document.querySelectorAll('.marca img')) { if (i.getAttribute('src') !== logo(d.config)) i.src = logo(d.config); i.parentNode.className = classeLogo(d.config); }
   document.querySelector('.fz').textContent = fazenda(d.config);
   const [c, t] = situacaoEnvio();
   for (const e of document.querySelectorAll('.est')) { e.className = 'est ' + c; const i = document.createElement('i'), s = document.createElement('span'); s.textContent = e.closest('#est') ? t + (G.perfil ? '\n' + G.perfil.nome : '') : fazenda(d.config) + '\n' + t; s.style.whiteSpace = 'pre-line'; e.replaceChildren(i, s); }
@@ -471,7 +471,7 @@ function portao() {
   P.hidden = !T; document.getElementById('app').inert = !!T;
   if (!T) { telaPorta = ''; return false; }
   if (telaPorta === T) return true;
-  telaPorta = T; const L = `<div class="marca"><img alt="${esc(fazenda(G.base.config))}" src="${esc(logo(G.base.config))}"></div>`;
+  telaPorta = T; const L = `<div class="${classeLogo(G.base.config)}"><img alt="${esc(fazenda(G.base.config))}" src="${esc(logo(G.base.config))}"></div>`;
   P.innerHTML = T === 'instalar' ? paginaInstalar(L) : T === 'login' ? `<form id="pl" novalidate>${L}<h2>Manejo de pastos</h2><label for="pUsu">Usuário<input id="pUsu" autocomplete="username" autocapitalize="none" spellcheck="false"></label><label for="pSen">Senha<input id="pSen" type="password" autocomplete="current-password"></label><p class="err" id="pErr" role="alert"></p><button class="b p" id="pOk">Entrar</button>${pedeLogin ? '<button type="button" class="b" id="pVolta">Agora não</button>' : '<p class="sub">O primeiro acesso em cada aparelho precisa de internet. Depois disso o app funciona sem sinal.</p>'}</form>`
     : T === 'senha' ? `<form id="pn" novalidate>${L}<h2>Crie a sua senha</h2><p>A senha que você recebeu é provisória.</p><label for="pN1">Nova senha<input id="pN1" type="password" autocomplete="new-password"></label><label for="pN2">Repita a nova senha<input id="pN2" type="password" autocomplete="new-password"></label><p class="err" id="pErr" role="alert"></p><button class="b p" id="pOk">Salvar senha</button></form>`
     : `<div class="cx">${L}<h2>Acesso não liberado</h2><p>Peça ao administrador da fazenda para liberar seu usuário neste app.</p><button class="b p" data-a="enviar">Conferir de novo</button><button class="b" id="pSai">Entrar com outro usuário</button></div>`;
@@ -507,7 +507,7 @@ function descreve(d, x) { return x.tab === 'movs' ? `${nomeOp(d, x.obj)} de ${dt
 function config(d) {
   const ios = /iPhone|iPad/.test(navigator.userAgent), inst = matchMedia('(display-mode:standalone)').matches;
   return `<div class="cad" style="padding-top:22px">${admin() ? `<section><div class="cab"><h2>Fazenda</h2></div><div class="fzd"><form id="fNome" novalidate><label for="zNome">Nome da fazenda<input id="zNome" type="text" maxlength="60" autocomplete="off" value="${esc(rascNome ?? fazenda(d.config))}"></label><button class="b p">Salvar nome</button></form>
-  <div><b style="font-size:15px">Logomarca</b><div class="marca" style="border:1px solid var(--line);margin:4px 0 10px;min-height:96px"><img alt="Logomarca da fazenda" src="${esc(logo(d.config))}"></div><div class="linhas"><label class="b arq" for="zArq">Trocar logomarca<input id="zArq" type="file" accept="image/*"></label>${d.config?.logo ? '<button class="b" data-a="logoPadrao">Voltar para JS Rural</button>' : ''}</div><p class="err" id="zErr" role="alert"></p></div></div></section>
+  <div><b style="font-size:15px">Logomarca</b><div class="${classeLogo(d.config)}" style="border:1px solid var(--line);margin:4px 0 10px;min-height:96px"><img alt="Logomarca da fazenda" src="${esc(logo(d.config))}"></div><div class="linhas"><label class="b arq" for="zArq">Trocar logomarca<input id="zArq" type="file" accept="image/*"></label>${d.config?.logo ? '<button class="b" data-a="logoPadrao">Voltar para JS Rural</button>' : ''}</div><p class="err" id="zErr" role="alert"></p></div></div></section>
   <section><div class="cab"><h2>Acessos</h2><button class="b p" data-a="acesso">Liberar acesso</button></div><p class="sub" style="margin-bottom:10px">Cada pessoa vê só os retiros e os campos marcados no acesso dela. Só o Administrador muda isto.</p>${acessos ? `<div class="ac">${acessos.map(a => `<div><b>${esc(a.nome)}</b><span>${esc(a.papel)}, usuário ${esc(a.login)}</span><span>${esc(veRetiros(d, a))}</span>${a.papel !== 'Administrador' ? `<span class="sub">Lança: ${esc(lanca(a))}</span>` : ''}${!a.ativo ? '<span class="err">Bloqueado</span>' : a.trocaSenha ? '<span class="sub">Ainda não entrou com a senha provisória</span>' : ''}<div class="linhas"><button class="b s" data-a="acesso" data-v="${esc(a.id)}">Editar</button>${a.papel !== 'Administrador' ? `<button class="b s" data-a="senha" data-v="${esc(a.id)}">Nova senha</button>` : ''}</div></div>`).join('')}</div>` : `<p class="sub">${esc(erroAcessos || 'Carregando…')}</p>`}</section>` : ''}
   ${G.recusados.length ? `<section><div class="cab"><h2>Não aceitos</h2></div><ul class="lst">${G.recusados.map((x, i) => `<li style="padding:12px 0">${esc(x.desc || descreve(d, x))}<p class="err">${esc(x.texto)}</p><div class="linhas"><button class="b s" data-a="tentar" data-v="${i}">Tentar de novo</button><button class="b s x" data-a="descartar" data-v="${i}">Descartar</button></div></li>`).join('')}</ul></section>` : ''}
   <section><div class="cab"><h2>Instalar no celular</h2></div><div class="inst"><div style="display:grid;gap:12px;align-content:start;justify-items:start"><p>Mande este link para a pessoa. Ela toca, instala o app e entra com o usuário e a senha dela.</p><p class="lk" id="lkInst">${LINK}</p><div class="linhas">${zap(`App Manejo de pastos (${fazenda(d.config)})\nAbra este link no celular, com internet, para instalar:\n${LINK}`)}<button class="b" data-a="copiaLink">Copiar link</button></div><p class="sub">O link só instala o app. Quem não tem acesso liberado não vê nada da fazenda.</p></div><figure><img src="icons/qr-instalar.svg" alt="Código QR com o link de instalação" width="170" height="170"><figcaption class="sub">Ou aponte a câmera do celular</figcaption></figure></div></section>
@@ -589,7 +589,7 @@ async function reduz(arq) {
   for (let larg = 640; larg > 100; larg *= .7) {
     const k = Math.min(1, larg / i.naturalWidth, larg / 2 / i.naturalHeight), c = document.createElement('canvas');
     c.width = Math.max(1, Math.round(i.naturalWidth * k)); c.height = Math.max(1, Math.round(i.naturalHeight * k));
-    c.getContext('2d').drawImage(i, 0, 0, c.width, c.height);
+    const x = c.getContext('2d'); x.fillStyle = '#fff'; x.fillRect(0, 0, c.width, c.height); x.drawImage(i, 0, 0, c.width, c.height);
     const d = c.toDataURL('image/png'); if (d.length < 250000) return d;
   }
   throw 0;
