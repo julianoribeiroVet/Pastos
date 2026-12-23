@@ -461,6 +461,7 @@ function abreColar() {
   solta().innerHTML = `<header><h2 id="dlgT">Colar pastos da planilha</h2><button data-a="fecha" aria-label="Fechar">×</button></header><form id="fp" novalidate><p>Copie do Excel três colunas, nesta ordem: <b>Retiro, Pasto, Área em hectares</b>. O capim pode ir em uma quarta coluna. Retiros que ainda não existem são criados.</p><label for="cTxt">Linhas copiadas<textarea id="cTxt" rows="9"></textarea></label><div class="prev" id="pv" hidden></div><p class="err" id="fErr" role="alert"></p><button class="b p" id="bSalvar">Cadastrar pastos</button></form>`;
   abre(); $('cTxt').focus();
 }
+const soLetra = t => semAcento(t).replace(/[^a-z0-9]/g, ''); // MG5, MG 5 e MG-5 contam igual
 const semAcento = t => (t || '').normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase();
 function leColar() {
   let rep = 0; const d = dados(), ok = [], ruins = [], vistos = new Set(d.pastos.map(p => (ret(d, p.retiro) + '|' + p.nome).toLowerCase()));
@@ -468,7 +469,7 @@ function leColar() {
     if (!l.trim()) return;
     const c = l.split(/\t|;/).map(s => s.trim()), s = (c[2] || '').replace(/\s|ha/gi, ''), area = Number(s.includes(',') ? s.replace(/\./g, '').replace(',', '.') : s), k = (c[0] + '|' + c[1]).toLowerCase();
     if (!i && c.length > 2 && !(area > 0) && /retiro/i.test(c[0])) return;
-    if (!c[0] || !c[1] || !(area > 0)) ruins.push(i + 1); else if (vistos.has(k)) rep++; else { vistos.add(k); ok.push({ retiro: c[0].slice(0, 60), nome: c[1].slice(0, 60), area, capim: Object.keys(M.CAPINS).find(x => semAcento(c[3]).includes(semAcento(x))) || 'Outro' }); }
+    if (!c[0] || !c[1] || !(area > 0)) ruins.push(i + 1); else if (vistos.has(k)) rep++; else { vistos.add(k); ok.push({ retiro: c[0].slice(0, 60), nome: c[1].slice(0, 60), area, capim: Object.keys(M.CAPINS).find(x => soLetra(c[3]).includes(soLetra(x))) || 'Outro' }); }
   });
   return { ok, ruins, rep };
 }
