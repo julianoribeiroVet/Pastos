@@ -202,7 +202,9 @@
   function painel(d, r, de, ate, retiro) {
     const onde = new Map([...(d.destinos || []), ...d.pastos].map(p => [p.id, p.retiro])), R = id => onde.get(id);
     const zero = () => ({ nascimento: 0, morte: 0, venda: 0, confinamento: 0, refugo: 0, entconf: 0, trocas: 0, trocasCab: 0, mudancas: 0, veio: 0, foi: 0 });
-    const tot = { ...zero(), mudancasCab: 0 }, retiros = {}, cats = {}, meses = {}, fluxos = {};
+    const tot = { ...zero(), mudancasCab: 0 }, retiros = {}, cats = {}, meses = {}, fluxos = {}, porCat = {};
+    // cabeças de cada categoria por retiro e por tipo de movimento
+    const conta = (rt, op, itens) => { if (!retiros[rt]) return; const X = porCat[rt] = porCat[rt] || {}; for (const c in itens) { const y = X[c] = X[c] || {}; y[op] = (y[op] || 0) + itens[c]; } };
     for (const x of d.retiros) if (!retiro || x.id === retiro) retiros[x.id] = zero();
     let primeiro = null;
     for (const m of d.movs) {
@@ -211,15 +213,16 @@
       if (!op || op === 'saldo' || op === 'ajuste' || op === 'categoria' || (retiro && a !== retiro && b !== retiro)) continue;
       const k = m.data.slice(0, 7), M = meses[k] = meses[k] || { nascimento: 0, morte: 0, mov: 0 };
       if (!primeiro || k < primeiro) primeiro = k;
-      if (op === 'pastos') { tot.trocas++; tot.trocasCab += n; M.mov++; if (retiros[a]) { retiros[a].trocas++; retiros[a].trocasCab += n; } }
+      if (op === 'pastos') { tot.trocas++; tot.trocasCab += n; M.mov++; if (retiros[a]) { retiros[a].trocas++; retiros[a].trocasCab += n; } conta(a, 'trocas', m.itens); }
       else if (op === 'retiros') {
         tot.mudancas++; tot.mudancasCab += n; M.mov++;
         if (retiros[a]) { retiros[a].foi += n; tot.foi += n; }
         if (retiros[b]) { retiros[b].veio += n; tot.veio += n; }
+        conta(a, 'foi', m.itens); conta(b, 'veio', m.itens);
         const f = fluxos[(a || '') + '|' + (b || '')] = fluxos[(a || '') + '|' + (b || '')] || { de: a || null, para: b || null, vezes: 0, cab: 0 };
         f.vezes++; f.cab += n;
       } else {
-        tot[op] += n; const x = retiros[a || b]; if (x) x[op] += n;
+        tot[op] += n; const x = retiros[a || b]; if (x) x[op] += n; conta(a || b, op, m.itens);
         if (op === 'nascimento' || op === 'morte') { M[op] += n; for (const c in m.itens) { cats[c] = cats[c] || { nascimento: 0, morte: 0 }; cats[c][op] += m.itens[c]; } }
       }
     }
@@ -232,7 +235,7 @@
       const maior = E.flatMap(e => e.periodos.filter(q => q.entrada <= ate && (!q.saida || q.saida >= de)).map(q => ({ id: e.p.id, dias: q.dias, entrada: q.entrada, saida: q.saida }))).sort((x, y) => y.dias - x.dias)[0] || null;
       return { retiro: id, agora, maior };
     });
-    return { tot, retiros, cats, meses: linha, fluxos: Object.values(fluxos).sort((x, y) => y.cab - x.cab), tempo };
+    return { tot, retiros, cats, porCat, meses: linha, fluxos: Object.values(fluxos).sort((x, y) => y.cab - x.cab), tempo };
   }
 
   const chave = e => e.mov + '|' + e.pasto + '|' + e.cat;

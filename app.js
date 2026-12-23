@@ -184,6 +184,15 @@ function colunas(meses, series) {
 }
 const resumoPainel = (d, r) => M.painel(d, r, desdeQuando(), hoje(), ui.retiro);
 const COLS = [['nascimento', 'Nascimentos'], ['morte', 'Mortes'], ['venda', 'Vendas'], ['confinamento', 'Foi para confinamento'], ['entconf', 'Voltou do confinamento'], ['refugo', 'Refugo de cocho'], ['trocas', 'Mudanças de pasto'], ['veio', 'Veio de outro retiro'], ['foi', 'Foi para outro retiro']];
+// Uma tabela por retiro: categorias nas linhas, tipos de movimento nas colunas
+const COLCAT = [['nascimento', 'Nascimentos'], ['morte', 'Mortes'], ['venda', 'Vendas'], ['confinamento', 'Foi para confinamento'], ['entconf', 'Voltou do confinamento'], ['refugo', 'Refugo de cocho'], ['trocas', 'Mudou de pasto'], ['veio', 'Veio de outro retiro'], ['foi', 'Foi para outro retiro']];
+function quadroCat(d, x, R) {
+  const tem = (rt, k) => Object.values(x.porCat[rt] || {}).some(y => y[k]), cols = COLCAT.filter(([k]) => R.some(q => tem(q.id, k)));
+  const z = n => n ? num(n) : '<span class="sub">0</span>';
+  const um = q => { const P = x.porCat[q.id] || {}, cs = d.categorias.filter(c => P[c.id]).concat(Object.keys(P).filter(c => !d.categorias.some(k => k.id === c)).map(c => ({ id: c, nome: c })));
+    return `<div class="qcat">${R.length > 1 ? `<h3>${esc(q.nome)}</h3>` : ''}${cs.length ? `<div class="scroll"><table><thead><tr><th>Categoria</th>${cols.map(([, n]) => `<th class="r">${n}</th>`).join('')}</tr></thead><tbody>${cs.map(c => `<tr><td>${esc(c.nome)}</td>${cols.map(([k]) => `<td class="r">${z(P[c.id][k])}</td>`).join('')}</tr>`).join('')}${cs.length > 1 ? `<tr class="tot"><td>Total</td>${cols.map(([k]) => `<td class="r">${num(cs.reduce((a, c) => a + (P[c.id][k] || 0), 0))}</td>`).join('')}</tr>` : ''}</tbody></table></div>` : '<p class="sub">Nenhum movimento neste período.</p>'}</div>`; };
+  return cols.length ? R.map(um).join('') : '<p class="sub">Nenhum movimento neste período.</p>';
+}
 function painel(d, r) {
   const x = resumoPainel(d, r), t = x.tot, z = n => n ? num(n) : '<span class="sub">0</span>', R = d.retiros.filter(q => x.retiros[q.id]);
   const teto = Math.max(1, ...x.tempo.flatMap(q => q.agora.slice(0, 5).flatMap(a => [a.dias, a.max || 0]))), pc = n => Math.round(1000 * n / teto) / 10;
@@ -192,6 +201,7 @@ function painel(d, r) {
   const bloco = q => `<section><h3>${esc(ret(d, q.retiro))}</h3>${q.agora.length ? `<ul class="tp">${q.agora.slice(0, 5).map(faixaT).join('')}</ul>` : '<p class="sub">Nenhum pasto com gado agora.</p>'}${q.maior ? `<p class="sub">Maior ocupação no período: <b>${esc(pas(d, q.maior.id))}</b>, ${dias(q.maior.dias)}, ${q.maior.saida ? `de ${dt(q.maior.entrada)} a ${dt(q.maior.saida)}` : `desde ${dt(q.maior.entrada)}, ainda com gado`}.</p>` : ''}</section>`;
   return `<div class="pn"><div class="cab"><h2>Dashboard${ui.retiro ? ' de ' + esc(ret(d, ui.retiro)) : ''}</h2><label for="per" style="flex-basis:200px">Período<select id="per">${Object.entries(PER).map(([v, n]) => `<option value="${v}"${ui.per === v ? ' selected' : ''}>${n}</option>`).join('')}</select></label>${dl ? '<button class="b" data-a="csvPainel">Baixar planilha</button>' : ''}</div>
   <div class="nums"><div><b>${num(t.nascimento)}</b>${t.nascimento === 1 ? 'nascimento' : 'nascimentos'}</div><div><b>${num(t.morte)}</b>${t.morte === 1 ? 'morte' : 'mortes'}</div><div><b>${num(t.trocas)}</b>${t.trocas === 1 ? 'mudança' : 'mudanças'} de pasto</div><div><b>${num(t.mudancas)}</b>${t.mudancas === 1 ? 'mudança' : 'mudanças'} de retiro</div></div>
+  <section><h2>Quantidades por categoria</h2><p class="sub">Cabeças de cada categoria que entraram ou saíram de cada retiro no período. Em Mudou de pasto, o mesmo animal conta de novo a cada mudança.</p>${quadroCat(d, x, R)}</section>
   <section><h2>Maior tempo no pasto</h2><p class="sub">Os pastos há mais dias com gado em cada retiro, hoje. O traço marca a ocupação máxima do cadastro.</p><div class="pn2">${x.tempo.map(bloco).join('')}</div></section>
   <section><h2>Nascimentos e mortes</h2>${cs.length ? `<div class="pn2 pnl"><div><p class="leg"><span><i class="s1"></i>Nascimentos</span><span><i class="s2"></i>Mortes</span><span class="sub">cabeças por mês</span></p>${colunas(x.meses, [['nascimento', 'nascimentos', 's1'], ['morte', 'mortes', 's2']])}</div>
   <table><thead><tr><th>Categoria</th><th class="r">Nascimentos</th><th class="r">Mortes</th></tr></thead><tbody>${cs.map(c => `<tr><td>${esc(c.nome)}</td><td class="r">${z(x.cats[c.id].nascimento)}</td><td class="r">${z(x.cats[c.id].morte)}</td></tr>`).join('')}<tr class="tot"><td>Total</td><td class="r">${num(t.nascimento)}</td><td class="r">${num(t.morte)}</td></tr></tbody></table></div>` : '<p class="sub">Nenhum nascimento ou morte lançado neste período.</p>'}</section>
