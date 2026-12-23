@@ -270,7 +270,7 @@ function abrePasto(id) {
   <div class="corpo">${e.avisos.filter(a => tem('avisos') && (a.tipo !== 'lotacao' || tem('lotacao'))).map(a => `<p class="err">Atenção: ${textoAviso(a)}.</p>`).join('')}
   ${e.total ? `<table><thead><tr><th>Categoria</th><th class="r">Cabeças</th>${tem('lotacao') ? '<th class="r">UA</th>' : ''}</tr></thead><tbody>${d.categorias.filter(c => e.cab[c.id]).map(c => `<tr><td>${esc(c.nome)}</td><td class="r">${num(e.cab[c.id])}</td>${tem('lotacao') ? `<td class="r">${num(e.cab[c.id] * c.ua, 1)}</td>` : ''}</tr>`).join('')}<tr class="tot"><td>Total</td><td class="r">${num(e.total)}</td>${tem('lotacao') ? `<td class="r">${num(e.ua, 1)}</td>` : ''}</tr></tbody></table>` : ''}
   <div class="pe">${botoes(e)}</div>
-  <dl><dt>Área</dt><dd>${num(p.area, 1)} ha</dd>${e.total && e.lotacao !== null && tem('lotacao') ? `<dt>Lotação</dt><dd>${num(e.lotacao, 2)} UA/ha${p.lotMax ? ', limite de ' + num(p.lotMax, 2) : ''}</dd>` : ''}<dt>Capim</dt><dd>${esc(p.capim || 'Não informado')}</dd>${h ? `<dt>Altura</dt><dd>entrar com ${h[0]} cm, sair com ${h[1]} cm <span class="sub">(referência ${M.FONTE[p.capim] || 'Embrapa'}, pastejo rotacionado)</span></dd>` : ''}<dt>Descanso mínimo</dt><dd>${dias(p.descansoMin || 0)}</dd></dl>
+  <dl><dt>Área</dt><dd>${num(p.area, 1)} ha</dd>${e.total && e.lotacao !== null && tem('lotacao') ? `<dt>Lotação</dt><dd>${num(e.lotacao, 2)} UA/ha${p.lotMax ? ', limite de ' + num(p.lotMax, 2) : ''}</dd>` : ''}<dt>Capim</dt><dd>${esc(p.capim || 'Não informado')}</dd>${h ? `<dt>Altura</dt><dd>entrar com ${h[0]} cm, sair com ${h[1]} cm <span class="sub">(referência ${M.FONTE[p.capim] || 'Embrapa'}, pastejo rotacionado)</span></dd>` : M.FONTE[p.capim] ? `<dt>Altura</dt><dd class="sub">${esc(M.FONTE[p.capim])}</dd>` : ''}<dt>Descanso mínimo</dt><dd>${dias(p.descansoMin || 0)}</dd></dl>
   ${sg.length ? `<div><h3 style="font-size:21px;margin-bottom:6px">Para onde este lote pode ir</h3><ul class="lst" style="margin:0">${sg.map(s => `<li><button data-a="novo" data-t="pastos" data-v="${esc(id)}" data-p="${esc(s.id)}"><b>${esc(pas(d, s.id))}</b>, ${s.descanso === null ? 'sem uso registrado' : dias(s.descanso) + ' de descanso'}${tem('lotacao') ? '. Ficaria com ' + num(s.lotacao ?? 0, 2) + ' UA/ha' : ''}${s.cabe ? '' : ', acima do limite'}.</button></li>`).join('')}</ul></div>` : ''}
   ${e.periodos.length ? `<div><h3 style="font-size:21px;margin-bottom:6px">Ocupações deste pasto</h3><table><thead><tr><th>Entrada</th><th>Saída</th><th class="r">Dias</th>${tem('lotacao') ? '<th class="r">UA/ha média</th>' : ''}</tr></thead><tbody>${[...e.periodos].reverse().slice(0, 12).map(q => `<tr><td>${dt(q.entrada)}</td><td>${q.saida ? dt(q.saida) : 'No pasto'}</td><td class="r">${num(q.dias)}</td>${tem('lotacao') ? `<td class="r">${q.uaMedia !== null && p.area ? num(q.uaMedia / p.area, 2) : ''}</td>` : ''}</tr>`).join('')}</tbody></table></div>` : ''}</div>`;
   abre();
@@ -474,6 +474,13 @@ function abreColar() {
   solta().innerHTML = `<header><h2 id="dlgT">Colar pastos da planilha</h2><button data-a="fecha" aria-label="Fechar">×</button></header><form id="fp" novalidate><p>Copie do Excel três colunas, nesta ordem: <b>Retiro, Pasto, Área em hectares</b>. O capim pode ir em uma quarta coluna. Retiros que ainda não existem são criados.</p><label for="cTxt">Linhas copiadas<textarea id="cTxt" rows="9"></textarea></label><div class="prev" id="pv" hidden></div><p class="err" id="fErr" role="alert"></p><button class="b p" id="bSalvar">Cadastrar pastos</button></form>`;
   abre(); $('cTxt').focus();
 }
+// Capim escrito na planilha. Consórcio precisa de "+", "e", "com" ou "consórcio" entre os nomes; "Brachiaria humidicola" sozinho é o Humidicola
+function capimDe(t) {
+  const x = semAcento(t), cons = /\+|\b(e|com|consorcio)\b/.test(x) && /bra[qc]h?iaria|braquiaria|brizantha|marandu|decumbens/.test(x);
+  if (cons && /humid/.test(x)) return 'Brachiaria + Humidicola';
+  if (cons && /andropogon/.test(x)) return 'Brachiaria + Andropogon';
+  return Object.keys(M.CAPINS).sort((a, b) => b.length - a.length).find(k => soLetra(t).includes(soLetra(k)));
+}
 const soLetra = t => semAcento(t).replace(/[^a-z0-9]/g, ''); // MG5, MG 5 e MG-5 contam igual
 const semAcento = t => (t || '').normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase();
 function leColar() {
@@ -482,7 +489,7 @@ function leColar() {
     if (!l.trim()) return;
     const c = l.split(/\t|;/).map(s => s.trim()), s = (c[2] || '').replace(/\s|ha/gi, ''), area = Number(s.includes(',') ? s.replace(/\./g, '').replace(',', '.') : s), k = (c[0] + '|' + c[1]).toLowerCase();
     if (!i && c.length > 2 && !(area > 0) && /retiro/i.test(c[0])) return;
-    if (!c[0] || !c[1] || !(area > 0)) ruins.push(i + 1); else if (vistos.has(k)) rep++; else { vistos.add(k); ok.push({ retiro: c[0].slice(0, 60), nome: c[1].slice(0, 60), area, capim: Object.keys(M.CAPINS).find(x => soLetra(c[3]).includes(soLetra(x))) || 'Outro' }); }
+    if (!c[0] || !c[1] || !(area > 0)) ruins.push(i + 1); else if (vistos.has(k)) rep++; else { vistos.add(k); ok.push({ retiro: c[0].slice(0, 60), nome: c[1].slice(0, 60), area, capim: capimDe(c[3]) || 'Outro' }); }
   });
   return { ok, ruins, rep };
 }
