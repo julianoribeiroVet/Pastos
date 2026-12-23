@@ -202,7 +202,7 @@
   function painel(d, r, de, ate, retiro) {
     const onde = new Map([...(d.destinos || []), ...d.pastos].map(p => [p.id, p.retiro])), R = id => onde.get(id);
     const zero = () => ({ nascimento: 0, morte: 0, venda: 0, confinamento: 0, refugo: 0, entconf: 0, trocas: 0, trocasCab: 0, mudancas: 0, veio: 0, foi: 0 });
-    const tot = { ...zero(), mudancasCab: 0 }, retiros = {}, cats = {}, meses = {}, fluxos = {}, porCat = {};
+    const tot = { ...zero(), mudancasCab: 0 }, retiros = {}, cats = {}, meses = {}, fluxos = {}, porCat = {}, eventos = []; // eventos: os lançamentos contados, para abrir o detalhe
     // cabeças de cada categoria por retiro e por tipo de movimento
     const conta = (rt, op, itens) => { if (!retiros[rt]) return; const X = porCat[rt] = porCat[rt] || {}; for (const c in itens) { const y = X[c] = X[c] || {}; y[op] = (y[op] || 0) + itens[c]; } };
     for (const x of d.retiros) if (!retiro || x.id === retiro) retiros[x.id] = zero();
@@ -211,6 +211,7 @@
       if (m.data < de || m.data > ate) continue;
       const op = operacao(m, R), a = R(m.origem), b = R(m.destino), n = soma(m.itens);
       if (!op || op === 'saldo' || op === 'ajuste' || op === 'categoria' || (retiro && a !== retiro && b !== retiro)) continue;
+      eventos.push({ op, m, de: a || null, para: b || null });
       const k = m.data.slice(0, 7), M = meses[k] = meses[k] || { nascimento: 0, morte: 0, mov: 0 };
       if (!primeiro || k < primeiro) primeiro = k;
       if (op === 'pastos') { tot.trocas++; tot.trocasCab += n; M.mov++; if (retiros[a]) { retiros[a].trocas++; retiros[a].trocasCab += n; } conta(a, 'trocas', m.itens); }
@@ -235,7 +236,7 @@
       const maior = E.flatMap(e => e.periodos.filter(q => q.entrada <= ate && (!q.saida || q.saida >= de)).map(q => ({ id: e.p.id, dias: q.dias, entrada: q.entrada, saida: q.saida }))).sort((x, y) => y.dias - x.dias)[0] || null;
       return { retiro: id, agora, maior };
     });
-    return { tot, retiros, cats, porCat, meses: linha, fluxos: Object.values(fluxos).sort((x, y) => y.cab - x.cab), tempo };
+    return { tot, retiros, cats, porCat, eventos, meses: linha, fluxos: Object.values(fluxos).sort((x, y) => y.cab - x.cab), tempo };
   }
 
   const chave = e => e.mov + '|' + e.pasto + '|' + e.cat;
