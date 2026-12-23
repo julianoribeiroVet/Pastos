@@ -6,13 +6,16 @@
   const soma = o => Object.values(o).reduce((a, b) => a + b, 0);
 
   // UA = 450 kg de peso vivo. Fatores de referência, editáveis em Cadastros.
+  const KG_UA = 450; // 1 UA = 450 kg de peso vivo
+  // UA por cabeça: vem do peso médio digitado no cadastro; categoria antiga, sem peso, usa a UA guardada
+  const uaCat = c => c && c.peso > 0 ? c.peso / KG_UA : c ? c.ua : 1;
   const CATEGORIAS = [
     ['touro', 'Touro', 1.25], ['vaca-parida', 'Vaca parida', 1], ['vaca-solteira', 'Vaca solteira', 1],
     ['novilha-25', 'Novilha 25 a 36 meses', .75], ['novilha-13', 'Novilha 13 a 24 meses', .5],
     ['bezerra-mamando', 'Bezerra mamando', .25], ['bezerro-mamando', 'Bezerro mamando', .25],
     ['bezerra-desmamada', 'Bezerra desmamada', .4], ['bezerro-desmamado', 'Bezerro desmamado', .4],
     ['garrote-13', 'Garrote 13 a 24 meses', .5], ['boi-25', 'Boi 25 a 36 meses', .75], ['boi-36', 'Boi acima de 36 meses', 1],
-  ].map(([id, nome, ua], i) => ({ id, nome, ua, ordem: i }));
+  ].map(([id, nome, ua], i) => ({ id, nome, peso: ua * KG_UA, ua, ordem: i }));
 
   // Altura de entrada e saída em pastejo rotacionado (cm), publicações da Embrapa.
   const CAPINS = {
@@ -38,7 +41,7 @@
 
   function uaDe(cab, cats) {
     let t = 0;
-    for (const c in cab) t += cab[c] * (cats[c] ? cats[c].ua : 1);
+    for (const c in cab) t += cab[c] * (cats[c] ? uaCat(cats[c]) : 1);
     return t;
   }
 
@@ -317,6 +320,6 @@
     return { retiros, pastos, movs, categorias: CATEGORIAS.map(c => ({ ...c })) };
   }
 
-  const M = { dia, iso, soma, uaDe, calcular, permanencias, painel, validar, novosErros, sugestoes, exemplo, CATEGORIAS, CAPINS, FONTE, ENTRADAS, SAIDAS, AJUSTES, MOTIVO, operacao };
+  const M = { dia, iso, soma, uaDe, uaCat, KG_UA, calcular, permanencias, painel, validar, novosErros, sugestoes, exemplo, CATEGORIAS, CAPINS, FONTE, ENTRADAS, SAIDAS, AJUSTES, MOTIVO, operacao };
   if (typeof module !== 'undefined' && module.exports) module.exports = M; else raiz.Manejo = M;
 })(typeof self !== 'undefined' ? self : globalThis);

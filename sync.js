@@ -40,7 +40,7 @@
   /* ---------- nuvem de verdade (Supabase) ---------- */
   const PARA = { pastos: { descansoMin: 'descanso_min', ocupMax: 'ocup_max', lotMax: 'lot_max' }, movs: { criadoEm: 'criado_app' } };
   const CAMPOS = {
-    retiros: ['id', 'nome', 'ordem', 'excluido'], categorias: ['id', 'nome', 'ua', 'ordem', 'oculta', 'excluido'],
+    retiros: ['id', 'nome', 'ordem', 'excluido'], categorias: ['id', 'nome', 'peso', 'ua', 'ordem', 'oculta', 'excluido'],
     pastos: ['id', 'retiro', 'nome', 'area', 'capim', 'descansoMin', 'ocupMax', 'lotMax', 'vedado', 'ordem', 'excluido'],
     movs: ['id', 'tipo', 'data', 'origem', 'destino', 'itens', 'motivo', 'para', 'obs', 'criadoEm', 'excluido'],
   };
