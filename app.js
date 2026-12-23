@@ -32,7 +32,7 @@ const OPS = {
   venda: { nome: 'Venda', curto: 'Venda', tipo: 'saida', motivo: 'Venda', data: 'Data da venda', exp: 'Saída de gado vendido.' },
   confinamento: { nome: 'Confinamento', curto: 'Saída para confinamento', lista: 'Confinamento (saída)', tipo: 'saida', motivo: 'Confinamento', data: 'Data do envio', exp: 'Saída de gado que vai para o confinamento.' },
   ajuste: { nome: 'Corrigir quantidade', curto: 'Correção de quantidade', tipo: 'ajuste', data: 'Data da contagem', exp: 'Acerta o pasto com a contagem feita no campo.' },
-  saldo: { nome: 'Saldo inicial', curto: 'Saldo inicial', tipo: 'entrada', motivo: 'Saldo inicial', data: 'Data do saldo', pc: 1, exp: 'Gado que já estava no pasto quando o controle começou.' },
+  saldo: { nome: 'Saldo inicial', curto: 'Saldo inicial', tipo: 'entrada', motivo: 'Saldo inicial', data: 'Data de entrada no pasto', pc: 1, exp: 'Gado que já estava no pasto quando o controle começou.' },
   categoria: { nome: 'Mudar categoria', curto: 'Mudança de categoria', tipo: 'categoria', data: 'Data da mudança', pc: 1, exp: 'Passa animais para outra categoria no mesmo pasto.' },
 };
 const VER = { rebanho: 'Rebanho por categoria', permanencias: 'Histórico dos pastos (entrada e saída)', livro: 'Livro de movimentos de todos', lotacao: 'UA e lotação (UA/ha)', avisos: 'Avisos e próximos pastos a liberar' };
@@ -303,11 +303,13 @@ function formHTML() {
   // categorias que aparecem direto; as outras ficam em "Outra categoria"
   const direto = c => T === 'ajuste' ? !!o?.cab[c.id] : f.op === 'nascimento' ? /mamando|nascid/i.test(c.nome) : true;
   const cs = T === 'ajuste' || T === 'entrada' ? d.categorias.filter(c => !c.oculta || f.itens[c.id] || o?.cab[c.id]) : d.categorias.filter(c => o?.cab[c.id] || f.itens[c.id]);
+  const porCat = f.op === 'saldo' && !f.id && f.porCat; // saldo inicial com uma data de entrada por categoria
   const A = cs.filter(direto), B = cs.filter(c => !direto(c)), lote = T === 'transferencia' || f.op === 'venda' || f.op === 'confinamento', todos = lote || T === 'categoria';
-  const campo = c => `<div class="qt"><label for="q-${esc(c.id)}">${esc(c.nome)}${T === 'entrada' || (T === 'ajuste' && !o.cab[c.id]) ? '' : `<small>${T === 'ajuste' ? 'estava com' : 'tem'} ${num(o.cab[c.id] || 0)}</small>`}</label><input type="number" inputmode="numeric" min="0" step="1" id="q-${esc(c.id)}" data-q="${esc(c.id)}" value="${f.itens[c.id] ?? ''}" placeholder="0">${todos ? `<button type="button" data-a="todos" data-v="${esc(c.id)}" aria-label="Todos: ${esc(c.nome)}">Todos</button>` : '<span></span>'}</div>`;
+  const campo = c => `<div class="qt"><label for="q-${esc(c.id)}">${esc(c.nome)}${T === 'entrada' || (T === 'ajuste' && !o.cab[c.id]) ? '' : `<small>${T === 'ajuste' ? 'estava com' : 'tem'} ${num(o.cab[c.id] || 0)}</small>`}</label><input type="number" inputmode="numeric" min="0" step="1" id="q-${esc(c.id)}" data-q="${esc(c.id)}" value="${f.itens[c.id] ?? ''}" placeholder="0">${todos ? `<button type="button" data-a="todos" data-v="${esc(c.id)}" aria-label="Todos: ${esc(c.nome)}">Todos</button>` : porCat ? `<input type="date" data-d="${esc(c.id)}" max="${hoje()}" value="${esc(f.datas?.[c.id] || f.data)}" aria-label="Data de entrada: ${esc(c.nome)}">` : '<span></span>'}</div>`;
   const mesmo = e => !o || e.p.retiro === o.p.retiro, sg = f.op === 'pastos' && o ? M.sugestoes(r, o.p.retiro, M.uaDe(f.itens, r.cats) || o.ua, f.origem).slice(0, 3) : [];
-  solta().innerHTML = `<header><h2 id="dlgT">${f.id ? 'Editar: ' : ''}${T === 'transferencia' ? O.nome : O.curto}</h2><button data-a="fecha" aria-label="Fechar">×</button></header><form id="fm" novalidate>
-  <label for="fData"${semData ? ' hidden' : ''}>${O.data}<input type="date" id="fData" max="${hoje()}" value="${esc(f.data)}"></label>
+  solta().innerHTML = `<header><h2 id="dlgT">${f.id ? 'Editar: ' : ''}${T === 'transferencia' ? O.nome : O.curto}</h2><button data-a="fecha" aria-label="Fechar">×</button></header><form id="fm" novalidate${porCat ? ' class="pcat"' : ''}>
+  <label for="fData"${semData ? ' hidden' : ''}>${porCat ? 'Data de entrada padrão' : O.data}<input type="date" id="fData" max="${hoje()}" value="${esc(f.data)}"></label>
+  ${f.op === 'saldo' && !f.id ? `<label class="ck" for="fPorCat"><input type="checkbox" id="fPorCat"${porCat ? ' checked' : ''}>Cada categoria entrou no pasto em uma data</label>${porCat ? '<p class="sub" style="margin-top:-8px">Ajuste a data ao lado de cada categoria. A data de entrada conta os dias de ocupação.</p>' : ''}` : ''}
   ${T !== 'entrada' ? `<label for="fOrigem">${T === 'transferencia' ? 'Sai do pasto' : 'Pasto'}<select id="fOrigem">${opcoes(d, r, f.origem, e => (e.total > 0 || T === 'ajuste') && (f.op !== 'pastos' || !dest || f.origem || e.p.retiro === dest.p.retiro), txOrig)}</select></label>` : `<label for="fDestino">Pasto<select id="fDestino">${opcoes(d, r, f.destino, e => f.op === 'nascimento' ? e.total > 0 : e.status !== 'vedado', txDest)}</select></label>`}
   ${T === 'entrada' || o ? `<div><div style="display:flex;align-items:center;gap:12px;margin-bottom:6px"><b style="flex:1">${T === 'ajuste' ? 'Quantas cabeças há no pasto' : T === 'categoria' ? 'Categoria atual e quantidade' : 'Quantidade por categoria'}</b>${lote ? '<button type="button" class="b s" data-a="tudo" id="bTudo">Todo o gado</button>' : ''}</div>
   ${A.map(campo).join('')}${B.length ? `<details${!A.length || B.some(c => f.itens[c.id]) ? ' open' : ''}><summary>Outra categoria</summary>${B.map(campo).join('')}</details>` : ''}${cs.length ? '' : '<p class="sub">Este pasto está vazio nessa data.</p>'}</div>` : ''}
@@ -358,9 +360,9 @@ function confere(m) {
   const bloco = (rot, E, dif, fora) => `<div class="cf"><span>${rot}</span><b>${esc(E ? E.p.nome : fora)}</b>${E ? `<span>${esc(ret(d, E.p.retiro))}</span><p>${dif ? `${num(E.total)} <i aria-label="passa para">→</i> <strong>${num(E.total + dif)}</strong> cabeças` : cabs(E.total)}${dif && E.total + dif === 0 ? '<br>fica vazio e começa o descanso' : ''}</p>` : '<p>em outro retiro</p>'}</div>`;
   const ruins = linhasPrevia().filter(x => x.includes('class="ruim"'));
   solta().innerHTML = `<header><h2 id="dlgT">Confira antes de confirmar</h2><button data-a="fecha" aria-label="Fechar">×</button></header><div class="corpo" id="cfe">
-  <div><b style="font-size:21px">${OPS[f.op].tipo === 'transferencia' ? OPS[f.op].nome : OPS[f.op].curto}</b><p class="sub">${OPS[f.op].data}: <b style="color:var(--ink)">${dt(m.data)}</b></p></div>
+  <div><b style="font-size:21px">${OPS[f.op].tipo === 'transferencia' ? OPS[f.op].nome : OPS[f.op].curto}</b><p class="sub">${m.datas ? 'Entrada no pasto: ' + [...new Set(Object.values(m.datas))].sort().map(dt).join(', ') : `${OPS[f.op].data}: <b style="color:var(--ink)">${dt(m.data)}</b>`}</p></div>
   <div class="cfs">${m.origem ? bloco(nomes[0], o, fica) : ''}${T === 'transferencia' ? '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 12h17M14 5.500l6.500 6.500-6.500 6.500"/></svg>' : ''}${m.destino ? bloco(nomes[1], e, n, pas(d, m.destino)) : ''}</div>
-  <table><thead><tr><th>Categoria</th>${T === 'ajuste' ? '<th class="r">Estava</th><th class="r">Fica</th>' : '<th class="r">Quantidade</th>'}</tr></thead><tbody>${cs.map(c => `<tr><td>${esc(c.nome)}${T === 'categoria' ? ' passa a ' + esc(cat(d, m.para)) : ''}</td>${T === 'ajuste' ? `<td class="r">${num(o.cab[c.id] || 0)}</td><td class="r"><b>${num((o.cab[c.id] || 0) + m.itens[c.id])}</b></td>` : `<td class="r"><b>${num(m.itens[c.id])}</b></td>`}</tr>`).join('')}${T !== 'ajuste' ? `<tr class="tot"><td>Total</td><td class="r">${num(n)}</td></tr>` : ''}</tbody></table>
+  <table><thead><tr><th>Categoria</th>${m.datas ? '<th>Entrada</th>' : ''}${T === 'ajuste' ? '<th class="r">Estava</th><th class="r">Fica</th>' : '<th class="r">Quantidade</th>'}</tr></thead><tbody>${cs.map(c => `<tr><td>${esc(c.nome)}${T === 'categoria' ? ' passa a ' + esc(cat(d, m.para)) : ''}</td>${m.datas ? `<td>${dt(m.datas[c.id])}</td>` : ''}${T === 'ajuste' ? `<td class="r">${num(o.cab[c.id] || 0)}</td><td class="r"><b>${num((o.cab[c.id] || 0) + m.itens[c.id])}</b></td>` : `<td class="r"><b>${num(m.itens[c.id])}</b></td>`}</tr>`).join('')}${T !== 'ajuste' ? `<tr class="tot"><td>Total</td>${m.datas ? '<td></td>' : ''}<td class="r">${num(n)}</td></tr>` : ''}</tbody></table>
   ${ruins.length ? `<div class="prev"><b>Atenção</b>${ruins.join('')}</div>` : ''}
   ${T === 'ajuste' || m.obs ? `<p>${esc([T === 'ajuste' ? 'Motivo: ' + m.motivo : '', m.obs ? 'Observação: ' + m.obs : ''].filter(Boolean).join('. '))}</p>` : ''}
   <p class="err" id="fErr" role="alert"></p>
@@ -384,7 +386,15 @@ async function salvaForm(F, certo) {
   }
   const rd = id => (d.pastos.find(p => p.id === id) || d.destinos.find(p => p.id === id))?.retiro;
   if (T === 'transferencia') m.destinoNome = ve(d, f.destino) ? undefined : pas(d, f.destino);
+  // saldo inicial por categoria: um lançamento para cada data de entrada
+  const partes = [];
+  if (f.op === 'saldo' && !f.id && f.porCat) {
+    const G2 = {}; for (const c in m.itens) { const dd = f.datas?.[c] || f.data; (G2[dd] = G2[dd] || {})[c] = m.itens[c]; }
+    Object.keys(G2).sort().forEach((dd, i) => partes.push({ ...m, id: i ? (f.novos = f.novos || {})[dd] = f.novos?.[dd] || novoId() : m.id, data: dd, itens: G2[dd], criadoEm: m.criadoEm + i }));
+    m.datas = Object.fromEntries(Object.keys(m.itens).map(c => [c, f.datas?.[c] || f.data]));
+  }
   const v = M.validar(d, m, hoje());
+  for (const p of partes) { const w = M.validar(d, p, hoje()); v.campos.push(...w.campos.filter(x => !v.campos.includes(x))); v.saldo.push(...w.saldo); }
   if (T === 'transferencia' && m.origem && m.destino && (rd(m.origem) === rd(m.destino)) !== (f.op === 'pastos')) v.campos.push(f.op === 'pastos' ? 'Escolha um pasto do mesmo retiro.' : 'Escolha um pasto de outro retiro.');
   if (T === 'ajuste' && abs.some(q => !(q >= 0))) v.campos = ['As quantidades não podem ser negativas.'];
   const txt = v.campos.length ? v.campos.join(' ') : v.saldo.slice(0, 3).map(e => `Em ${dt(e.data)} faltaria(m) ${num(e.falta)} ${cat(d, e.cat)} em ${pas(d, e.pasto)}${e.mov === m.id ? '.' : ', por causa de um movimento já lançado depois.'}`).join(' ');
@@ -392,6 +402,9 @@ async function salvaForm(F, certo) {
   if (!certo) { confere(m); return; }
   gravando = true; $('bOk').disabled = $('bRefaz').disabled = true; $('bOk').textContent = 'Salvando…';
   try {
+    if (partes.length > 1) { for (const p of partes) await gravar('movs', p); gravando = false; dlg.close(); desenha(); avisa(`Saldo inicial salvo em ${partes.length} datas de entrada.${semEnvio()}`, 'Desfazer', async () => { for (const p of partes) await apagar('movs', p.id); desenha(); }); return; }
+    if (partes.length === 1) m.data = partes[0].data;
+    delete m.datas;
     await gravar('movs', m); gravando = false; dlg.close(); desenha();
     avisa(T === 'transferencia' ? `Movimentação salva: ${cabs(M.soma(m.itens))} para ${pas(d, m.destino)}.${semEnvio()}` : 'Lançamento salvo.' + semEnvio(), antigo ? '' : 'Desfazer', () => tiraMov(m, true));
   } catch (e) { const er = $('fErr'); if (!er) avisa(falha(e)); else { er.textContent = falha(e); $('bOk').disabled = $('bRefaz').disabled = false; $('bOk').textContent = 'Tentar de novo'; } }
@@ -744,6 +757,7 @@ dlg.addEventListener('input', e => {
   const t = e.target;
   if (t.id === 'cTxt') { const { ok, ruins } = leColar(); delete $('fp').dataset.sim; $('pv').hidden = !ok.length && !ruins.length; $('pv').textContent = `${ok.length} pasto(s) novo(s), ${num(ok.reduce((a, x) => a + x.area, 0), 1)} ha.${ruins.length ? ' Linhas com problema: ' + ruins.slice(0, 8).join(', ') + '.' : ''}`; }
   if (!form) return;
+  if (t.dataset.d) { (form.datas = form.datas || {})[t.dataset.d] = t.value; $('fErr').textContent = ''; lembra(); return; }
   if (t.dataset.q) {
     const q = t.value === '' ? null : Number(t.value);
     if (form.tipo === 'categoria' && q) { dlg.querySelectorAll('[data-q]').forEach(x => { if (x !== t) x.value = ''; }); form.itens = {}; }
@@ -755,6 +769,7 @@ dlg.addEventListener('input', e => {
 });
 dlg.addEventListener('change', e => {
   if (!form) return;
+  if (e.target.id === 'fPorCat') { form.porCat = e.target.checked; if (form.porCat) form.datas = form.datas || {}; formHTML(); lembra(); return; }
   const k = { fData: 'data', fOrigem: 'origem', fDestino: 'destino', fMotivo: 'motivo', fPara: 'para', fRet: 'paraRetiro' }[e.target.id]; if (!k) return;
   form[k] = e.target.value;
   if (k === 'paraRetiro') form.destino = '';
