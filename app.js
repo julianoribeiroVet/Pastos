@@ -111,6 +111,29 @@ function desenha() {
   if (!d.pastos.length && ui.tela !== 'cadastros' && ui.tela !== 'config') tela.innerHTML = vazio(d);
   else tela.innerHTML = { mapa, painel, mov, rebanho, permanencias, cadastros, config }[ui.tela](d, r);
   if (pos) $(pos)?.focus({ preventScroll: true });
+  alertaLotacao(d, r);
+}
+/* ---------- alerta de lotação: aparece uma vez quando o pasto passa do limite de UA/ha, e de novo se piorar ---------- */
+const chaveLot = () => 'mp-lotacao-' + (G.uid || '');
+const lePv = () => { try { return JSON.parse(localStorage.getItem(chaveLot())) || {}; } catch { return {}; } };
+const gravaPv = v => { try { localStorage.setItem(chaveLot(), JSON.stringify(v)); } catch { } };
+function alertaLotacao(d = dados(), r = M.calcular(d, hoje())) {
+  if (!modo || portao() || dlg.open || conf.open || !tem('avisos')) return;
+  const acima = Object.values(r.P).filter(e => e.avisos.some(a => a.tipo === 'lotacao')), visto = lePv(), agora = {};
+  for (const e of acima) agora[e.p.id] = Math.max(e.lotacao, visto[e.p.id] || 0);
+  const novos = acima.filter(e => !(visto[e.p.id] >= e.lotacao - .005)).sort((a, b) => b.lotacao / b.p.lotMax - a.lotacao / a.p.lotMax);
+  if (JSON.stringify(agora) !== JSON.stringify(visto) && !novos.length) gravaPv(agora); // pasto que voltou ao limite volta a alertar se passar de novo
+  if (!novos.length) return;
+  const vt = tem('lotacao'), um = novos.length === 1;
+  const linha = e => { const sobra = e.ua - e.p.lotMax * e.p.area, porCab = e.ua / e.total, tira = Math.min(e.total, Math.ceil(sobra / porCab - 1e-9));
+    return `<li><button type="button" data-p="${esc(e.p.id)}"><b>${esc(e.p.nome)}</b>, ${esc(ret(d, e.p.retiro))}<br>${vt ? `Está com <b>${num(e.lotacao, 2)} UA/ha</b>. O limite é ${num(e.p.lotMax, 2)} UA/ha.<br>Para voltar ao limite, tire cerca de ${cabs(tira)} (${num(sobra, 1)} UA) ou leve o lote para um pasto maior.` : 'Tem mais gado do que o limite de lotação cadastrado. Avise o gerente.'}</button></li>`; };
+  conf.innerHTML = `<div class="alerta"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 3 2 20h20L12 3zM12 10v4M12 17v.01"/></svg><h2>${um ? 'Pasto acima do limite de lotação' : num(novos.length) + ' pastos acima do limite de lotação'}</h2></div><ul class="lst alertas">${novos.map(linha).join('')}</ul><div class="pe" style="margin-top:18px">${um ? '<button class="b" id="aVer">Ver o pasto</button>' : ''}<button class="b p" id="cNao">Entendi</button></div>`;
+  const fecha = () => { gravaPv(agora); conf.close(); };
+  $('cNao').onclick = fecha;
+  conf.querySelectorAll('[data-p]').forEach(b => b.onclick = () => { fecha(); abrePasto(b.dataset.p); });
+  if (um) $('aVer').onclick = () => { fecha(); abrePasto(novos[0].p.id); };
+  conf.oncancel = () => gravaPv(agora);
+  conf.showModal(); $('cNao').focus();
 }
 const vazio = () => !G.ultimo ? '<p class="sub">Baixando os dados do retiro…</p>' : `<div class="vazio"><h2>${podeCad() ? 'Comece pelos cadastros' : 'Nenhum pasto liberado ainda'}</h2>${podeCad()
   ? '<ol><li>Cadastre os retiros.</li><li>Cadastre os pastos, um a um ou colando da sua planilha.</li><li>Em Movimentação, lance o saldo inicial de cada pasto.</li></ol><button class="b p" data-a="ir" data-v="cadastros">Abrir cadastros</button>'
@@ -303,7 +326,8 @@ function linhasPrevia() {
   const itens = Object.fromEntries(Object.entries(f.itens).filter(([, q]) => q > 0)), n = M.soma(itens), ua = M.uaDe(itens, r.cats), o = r.P[f.origem], e = r.P[f.destino], L = [];
   if (f.tipo === 'ajuste' && o) {
     const df = diferenca(o, f.itens), k = { itens: df, tipo: 'ajuste' }, t = o.total + M.soma(df);
-    if (Object.values(df).some(v => v)) { L.push(`<b>${esc(itensTx(d, k))}</b>`, `<span>${esc(o.p.nome)} passa de ${cabs(o.total)} para ${cabs(t)}${o.p.area > 0 && tem('lotacao') ? ', ' + num((o.ua + M.uaDe(df, r.cats)) / o.p.area, 2) + ' UA/ha' : ''}.</span>`); if (Math.abs(M.soma(df)) > 5) L.push('<span>Se o gado mudou de pasto, o certo é lançar a transferência.</span>'); }
+    const lt = o.p.area > 0 ? (o.ua + M.uaDe(df, r.cats)) / o.p.area : null;
+    if (Object.values(df).some(v => v)) { L.push(`<b>${esc(itensTx(d, k))}</b>`, `<span>${esc(o.p.nome)} passa de ${cabs(o.total)} para ${cabs(t)}${lt !== null && tem('lotacao') ? ', ' + num(lt, 2) + ' UA/ha' : ''}.</span>`); if (tem('lotacao') && lt !== null && o.p.lotMax && lt > o.p.lotMax + 1e-9 && lt > o.lotacao + 1e-9) L.push(`<span class="ruim">Fica acima do limite de ${num(o.p.lotMax, 2)} UA/ha deste pasto.</span>`); if (Math.abs(M.soma(df)) > 5) L.push('<span>Se o gado mudou de pasto, o certo é lançar a transferência.</span>'); }
     return L;
   }
   if (n && f.tipo !== 'categoria') L.push(`<b>${cabs(n)}${tem('lotacao') ? ', ' + num(ua, 1) + ' UA' : ''}</b>`);
@@ -315,7 +339,7 @@ function linhasPrevia() {
   if (n && e && (f.tipo === 'transferencia' || f.tipo === 'entrada')) {
     const lot = e.p.area > 0 ? (e.ua + ua) / e.p.area : null;
     L.push(`<span>${esc(e.p.nome)} fica com ${cabs(e.total + n)}${lot !== null && tem('lotacao') ? ' e ' + num(lot, 2) + ' UA/ha' : ''}.</span>`);
-    if (tem('lotacao') && lot !== null && e.p.lotMax && lot > e.p.lotMax + 1e-9) L.push(`<span class="ruim">Acima do limite de ${num(e.p.lotMax, 2)} UA/ha deste pasto.</span>`);
+    if (tem('lotacao') && lot !== null && e.p.lotMax && lot > e.p.lotMax + 1e-9) L.push(`<span class="ruim">${esc(e.p.nome)} fica acima do limite de ${num(e.p.lotMax, 2)} UA/ha. Se confirmar, o app vai alertar.</span>`);
     if (!e.total && e.descanso !== null && e.descanso < e.p.descansoMin) L.push(`<span class="ruim">Só ${dias(e.descanso)} de descanso; o mínimo é ${num(e.p.descansoMin)}.</span>`);
     const hj = f.data < hoje() && M.calcular(semEste(d), hoje()).P[f.destino];
     if (hj && !hj.total && hj.vazioDesde > f.data) L.push(`<span class="ruim">${esc(e.p.nome)} foi esvaziado em ${dt(hj.vazioDesde)}. Com este lançamento, ${cabs(n)} continuam lá até hoje; se também saíram, lance a saída.</span>`);
@@ -760,6 +784,7 @@ $('faixa').addEventListener('change', async e => {
 });
 document.querySelector('#barra [data-v=config]').innerHTML = `<svg viewBox="0 0 24 24" aria-hidden="true">${IC.config}</svg>`;
 $('lado').insertAdjacentHTML('beforeend', '<div id="est"><div class="est"></div></div>');
+dlg.addEventListener('close', () => setTimeout(() => alertaLotacao(), 50)); // alerta guardado enquanto havia uma janela aberta
 async function liga() {
   if (!window.MP_CONFIG) {
     const p = (id, nome, papel, retiros) => ({ id, nome, login: id, papel, todos: papel === 'Administrador', retiros, permissoes: PADRAO[papel], ativo: true, trocaSenha: false });
