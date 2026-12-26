@@ -818,8 +818,7 @@ dlg.addEventListener('input', e => {
     if (q === null && !t.validity.badInput) delete form.itens[t.dataset.q]; else form.itens[t.dataset.q] = t.validity.badInput ? NaN : q;
     $('fErr').textContent = ''; previa();
   } else if (t.id === 'fObs') form.obs = t.value;
-  else if (t.id === 'fAnimal') form.animal = t.value;
-  else if (t.id === 'fCausa') form.causa = t.value;
+  else if (t.id === 'fAnimal' || t.id === 'fCausa') { form[t.id === 'fAnimal' ? 'animal' : 'causa'] = t.value; $('fErr').textContent = ''; }
   lembra();
 });
 dlg.addEventListener('change', e => {
