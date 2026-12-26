@@ -1,5 +1,5 @@
 // Deixa o app abrir sem internet. Ao publicar mudança, aumente VERSAO.
-const VERSAO = 'mpastos-v1.1.8';
+const VERSAO = 'mpastos-v1.1.9';
 const ARQUIVOS = ['./', './index.html', './config.js', './engine.js', './sync.js', './app.js', './vendor/supabase.js', './manifest.webmanifest',
   './icons/logo-branca.png', './icons/qr-instalar.svg', './icons/icon-192.png', './icons/icon-512.png', './icons/icon-maskable-512.png', './icons/apple-touch-icon.png',
   './fontes/barlow-400.woff2', './fontes/barlow-500.woff2', './fontes/barlow-600.woff2', './fontes/barlow-700.woff2', './fontes/condensed-700.woff2'];
@@ -14,7 +14,7 @@ self.addEventListener('message', e => { if (e.data === 'completa') e.waitUntil(b
 // Tudo vem da mesma versão guardada; assim a tela nunca mistura arquivo novo com antigo
 self.addEventListener('fetch', e => {
   const u = new URL(e.request.url);
-  if (e.request.method !== 'GET' || u.origin !== location.origin || u.pathname.endsWith('/sw.js')) return;
+  if (e.request.method !== 'GET' || u.origin !== location.origin || u.pathname.endsWith('/sw.js') || u.pathname.includes('/demo/')) return; // a demonstração tem o próprio
   e.respondWith(caches.open(VERSAO).then(c => c.match(e.request, { ignoreSearch: true })
     .then(r => r || (e.request.mode === 'navigate' ? c.match('./index.html') : null))).then(r => r || fetch(e.request)));
 });
