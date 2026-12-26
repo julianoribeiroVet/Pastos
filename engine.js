@@ -31,6 +31,8 @@
   const ENTRADAS = ['Nascimento', 'Refugo de cocho', 'Confinamento', 'Saldo inicial'];
   const SAIDAS = ['Morte', 'Venda', 'Confinamento'];
 
+  // Sugestões no campo Causa da morte (pode digitar outra)
+  const CAUSAS = ['Desconhecida', 'Picada de cobra', 'Raio', 'Tristeza parasitária', 'Clostridiose', 'Botulismo', 'Intoxicação por planta', 'Pneumonia', 'Diarreia', 'Parto difícil', 'Acidente ou atolamento', 'Predador', 'Raiva', 'Fraqueza ou desnutrição'];
   const AJUSTES = ['Contagem', 'Outro'];
   // O que a pessoa está fazendo. É também o nome da permissão
   const MOTIVO = { 'Saldo inicial': 'saldo', 'Nascimento': 'nascimento', 'Refugo de cocho': 'refugo', 'Morte': 'morte', 'Venda': 'venda', 'Confinamento': 'confinamento' };
@@ -303,7 +305,7 @@
         if (x.length === 2) { add(x[0], onde ? { tipo: 'transferencia', origem: onde, destino: x[1], itens: { ...tem } } : { tipo: 'entrada', destino: x[1], motivo: 'Saldo inicial', itens: { ...tem } }); onde = x[1]; continue; }
         const [n, mot, c, q] = x, nasce = mot === 'Nascimento';
         tem[c] += nasce ? q : -q;
-        add(n, { tipo: nasce ? 'entrada' : 'saida', [nasce ? 'destino' : 'origem']: onde, motivo: mot, itens: { [c]: q } });
+        add(n, { tipo: nasce ? 'entrada' : 'saida', [nasce ? 'destino' : 'origem']: onde, motivo: mot, itens: { [c]: q }, ...(mot === 'Morte' ? { animal: Array.from({ length: q }, (_, i) => String(4100 + n * 7 + i)).join(', '), causa: CAUSAS[[1, 3, 0, 8, 5, 2, 9, 4][(n * 5) % 8]] } : {}) });
       }
     };
     rota({ 'vaca-parida': 110, 'bezerro-mamando': 56, 'bezerra-mamando': 52, touro: 4 }, [['af1', 95], ['af2', 67], ['af4', 38], ['af1', 9]],
@@ -316,8 +318,8 @@
     rota({ 'boi-25': 120 }, [['pl5', 95], ['pl3', 61], ['pl5', 35]], [[46, 'Confinamento', 'boi-25', 18]]);
     rota({ 'novilha-25': 95 }, [['po2', 95], ['se1', 82], ['se4', 50], ['se2', 20]], [[65, 'Morte', 'novilha-25', 1]]);
     rota({ 'bezerro-desmamado': 88, 'bezerra-desmamada': 90 }, [['se3', 95], ['se5', 48], ['se3', 25], ['se1', 6]], [[30, 'Venda', 'bezerro-desmamado', 15]]);
-    add(14, { tipo: 'saida', origem: 'pl5', motivo: 'Morte', itens: { 'boi-25': 1 } });
-    add(7, { tipo: 'saida', origem: 'af1', motivo: 'Morte', itens: { 'bezerro-mamando': 1 } });
+    add(14, { tipo: 'saida', origem: 'pl5', motivo: 'Morte', itens: { 'boi-25': 1 }, animal: '3871', causa: 'Raio' });
+    add(7, { tipo: 'saida', origem: 'af1', motivo: 'Morte', itens: { 'bezerro-mamando': 1 }, animal: 's/n', causa: 'Diarreia' });
     add(3, { tipo: 'categoria', origem: 'se1', para: 'novilha-13', itens: { 'bezerra-desmamada': 20 } });
     add(2, { tipo: 'transferencia', origem: 'po2', destino: 'po5', itens: { 'vaca-solteira': 40, touro: 1 } });
     add(5, { tipo: 'entrada', destino: 'pl5', motivo: 'Refugo de cocho', itens: { 'boi-25': 6 } });
@@ -327,6 +329,6 @@
     return { retiros, pastos, movs, categorias: CATEGORIAS.map(c => ({ ...c })) };
   }
 
-  const M = { dia, iso, soma, uaDe, uaCat, KG_UA, calcular, permanencias, painel, validar, novosErros, sugestoes, exemplo, CATEGORIAS, CAPINS, FONTE, ENTRADAS, SAIDAS, AJUSTES, MOTIVO, operacao };
+  const M = { dia, iso, soma, uaDe, uaCat, KG_UA, CAUSAS, calcular, permanencias, painel, validar, novosErros, sugestoes, exemplo, CATEGORIAS, CAPINS, FONTE, ENTRADAS, SAIDAS, AJUSTES, MOTIVO, operacao };
   if (typeof module !== 'undefined' && module.exports) module.exports = M; else raiz.Manejo = M;
 })(typeof self !== 'undefined' ? self : globalThis);

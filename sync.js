@@ -42,9 +42,9 @@
   const CAMPOS = {
     retiros: ['id', 'nome', 'ordem', 'excluido'], categorias: ['id', 'nome', 'peso', 'ua', 'ordem', 'oculta', 'excluido'],
     pastos: ['id', 'retiro', 'nome', 'area', 'capim', 'descansoMin', 'ocupMax', 'lotMax', 'vedado', 'ordem', 'excluido'],
-    movs: ['id', 'tipo', 'data', 'origem', 'destino', 'itens', 'motivo', 'para', 'obs', 'criadoEm', 'excluido'],
+    movs: ['id', 'tipo', 'data', 'origem', 'destino', 'itens', 'motivo', 'para', 'obs', 'animal', 'causa', 'criadoEm', 'excluido'],
   };
-  const linha = (t, o) => Object.fromEntries(CAMPOS[t].map(c => [(PARA[t] || {})[c] || c, o[c] ?? (c === 'excluido' || c === 'oculta' || c === 'vedado' ? false : c === 'obs' ? '' : c === 'ordem' || c === 'criadoEm' || c === 'descansoMin' ? 0 : null)]));
+  const linha = (t, o) => Object.fromEntries(CAMPOS[t].map(c => [(PARA[t] || {})[c] || c, o[c] ?? (c === 'excluido' || c === 'oculta' || c === 'vedado' ? false : c === 'obs' || c === 'animal' || c === 'causa' ? '' : c === 'ordem' || c === 'criadoEm' || c === 'descansoMin' ? 0 : null)]));
   const objeto = (t, l) => {
     const o = Object.fromEntries(CAMPOS[t].map(c => [c, l[(PARA[t] || {})[c] || c]]));
     if (t === 'movs') { o.autor = l.autor; o.criadoPor = l.criado_por; o.origemNome = l.origem_nome; o.destinoNome = l.destino_nome; for (const c of ['origem', 'destino', 'motivo', 'para']) if (o[c] === null) delete o[c]; }

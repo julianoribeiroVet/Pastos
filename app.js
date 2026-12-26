@@ -65,6 +65,9 @@ const ve = (d, id) => d.pastos.some(p => p.id === id);
 const lado = (d, m, k) => ve(d, m[k]) || !m[k + 'Nome'] ? pas(d, m[k]) : m[k + 'Nome'];
 const opDe = (d, m) => M.operacao(m, id => (d.pastos.find(p => p.id === id) || d.destinos.find(p => p.id === id))?.retiro), nomeOp = (d, m) => OPS[opDe(d, m)]?.curto || m.motivo || 'Movimento';
 const cat = (d, id) => d.categorias.find(c => c.id === id)?.nome ?? id;
+const numeros = t => (t || '').split(/[,;\n]+/).map(x => x.trim()).filter(Boolean);
+// texto de morte para o histórico: animal e causa (ou a observação antiga)
+const txMorte = m => [m.animal ? 'Animal ' + m.animal : '', m.causa ? 'Causa: ' + m.causa : ''].filter(Boolean).join(' · ');
 const compo = (d, cab) => d.categorias.filter(c => cab[c.id]).map(c => num(cab[c.id]) + ' ' + c.nome).join(', ');
 
 /* ---------- gravação ---------- */
@@ -195,6 +198,7 @@ function quadroCat(d, x, R) {
 }
 // Detalhe de um número do Dashboard: em que pasto e em que dia aconteceu cada lançamento
 const DET = { nascimento: 'Nascimentos', morte: 'Mortes', venda: 'Vendas', confinamento: 'Foi para confinamento', entconf: 'Voltou do confinamento', refugo: 'Refugo de cocho', trocas: 'Mudanças de pasto', mudancas: 'Mudanças de retiro', veio: 'Veio de outro retiro', foi: 'Foi para outro retiro' };
+const causaTx = m => m.causa ? esc(m.causa) : m.obs ? `${esc(m.obs)} <span class="sub">(observação)</span>` : '<span class="sub">Não informada</span>';
 function detPainel(k, rt, c) {
   const d = dados(), x = resumoPainel(d, M.calcular(d, hoje())), op = { trocas: 'pastos', mudancas: 'retiros', veio: 'retiros', foi: 'retiros' }[k] || k;
   const L = x.eventos.filter(e => e.op === op && (!rt || (k === 'veio' ? e.para : k === 'foi' ? e.de : e.de || e.para) === rt) && (!c || e.m.itens[c] > 0)).sort((a, b) => b.m.data.localeCompare(a.m.data) || (b.m.criadoEm || 0) - (a.m.criadoEm || 0));
@@ -203,9 +207,17 @@ function detPainel(k, rt, c) {
   form = null; aberto = null;
   solta().innerHTML = `<header><h2 id="dlgT">${DET[k]}${c ? ': ' + esc(cat(d, c)) : ''}</h2><button data-a="fecha" aria-label="Fechar">×</button></header><div class="corpo">
   <p class="sub">${esc(rt ? nomeRet(d, rt) : ui.retiro ? ret(d, ui.retiro) : 'Todos os retiros')} · ${PER[ui.per]} · ${L.length === 1 ? '1 lançamento' : num(L.length) + ' lançamentos'}, ${cabs(L.reduce((a, e) => a + qt(e), 0))}</p>
-  ${L.length ? `<table class="det"><thead><tr><th>Data</th><th>${tr ? 'De → para' : 'Pasto'}</th><th>Categoria</th><th class="r">Cabeças</th></tr></thead><tbody>${L.map(e => `<tr><td>${dt(e.m.data)}</td><td>${onde(e)}</td><td>${esc(c ? cat(d, c) : compo(d, e.m.itens))}${e.m.autor ? `<br><span class="sub">por ${esc(e.m.autor)}</span>` : ''}</td><td class="r"><b>${num(qt(e))}</b></td></tr>`).join('')}</tbody></table>` : '<p class="sub">Nenhum lançamento.</p>'}
+  ${L.length ? `<table class="det"><thead><tr><th>Data</th>${op === 'morte' ? '<th>Animal</th><th>Causa da morte</th>' : ''}<th>${tr ? 'De → para' : 'Pasto'}</th><th>Categoria</th><th class="r">Cabeças</th></tr></thead><tbody>${L.map(e => `<tr><td>${dt(e.m.data)}</td>${op === 'morte' ? `<td><b>${esc(e.m.animal || '—')}</b></td><td>${causaTx(e.m)}</td>` : ''}<td>${onde(e)}</td><td>${esc(c ? cat(d, c) : compo(d, e.m.itens))}${e.m.autor ? `<br><span class="sub">por ${esc(e.m.autor)}</span>` : ''}</td><td class="r"><b>${num(qt(e))}</b></td></tr>`).join('')}</tbody></table>` : '<p class="sub">Nenhum lançamento.</p>'}
   <p class="sub">Clique no nome do pasto para abri-lo.</p></div>`;
   abre();
+}
+// Mortes do período: número do animal, causa e onde morreu, e o total por causa
+function secMortes(d, x) {
+  const L = x.eventos.filter(e => e.op === 'morte').sort((a, b) => b.m.data.localeCompare(a.m.data) || (b.m.criadoEm || 0) - (a.m.criadoEm || 0)), por = {};
+  for (const e of L) { const k = e.m.causa || (e.m.obs ? 'Sem causa (ver observação)' : 'Não informada'); por[k] = (por[k] || 0) + M.soma(e.m.itens); }
+  const lado2 = Object.entries(por).sort((a, b) => b[1] - a[1]), max = 12;
+  return `<section><h2>Mortes: animal, causa e local</h2><div class="pn2 pmor"><div class="scroll"><table class="det"><thead><tr><th>Data</th><th>Animal</th><th>Causa da morte</th><th>Pasto</th><th>Categoria</th></tr></thead><tbody>${L.slice(0, max).map(e => `<tr><td>${dt(e.m.data)}</td><td><b>${esc(e.m.animal || '—')}</b></td><td>${causaTx(e.m)}</td><td>${d.pastos.some(p => p.id === e.m.origem) ? `<button class="lk" data-a="pasto" data-v="${esc(e.m.origem)}">${esc(pas(d, e.m.origem))}</button>` : esc(pas(d, e.m.origem))}<br><span class="sub">${esc(nomeRet(d, e.de))}</span></td><td>${esc(compo(d, e.m.itens))}</td></tr>`).join('')}</tbody></table>${L.length > max ? `<button class="b s" data-a="detPainel" data-v="morte" style="margin-top:10px">Ver as ${num(L.length)} mortes</button>` : ''}</div>
+  <div><h3>Por causa</h3><table><thead><tr><th>Causa</th><th class="r">Cabeças</th></tr></thead><tbody>${lado2.map(([k, n]) => `<tr><td>${esc(k)}</td><td class="r">${num(n)}</td></tr>`).join('')}<tr class="tot"><td>Total</td><td class="r">${num(x.tot.morte)}</td></tr></tbody></table></div></div></section>`;
 }
 function painel(d, r) {
   const x = resumoPainel(d, r), t = x.tot, z = n => n ? num(n) : '<span class="sub">0</span>', R = d.retiros.filter(q => x.retiros[q.id]);
@@ -219,6 +231,7 @@ function painel(d, r) {
   <section><h2>Maior tempo no pasto</h2><p class="sub">Os pastos há mais dias com gado em cada retiro, hoje. O traço marca a ocupação máxima do cadastro.</p><div class="pn2">${x.tempo.map(bloco).join('')}</div></section>
   <section><h2>Nascimentos e mortes</h2>${cs.length ? `<div class="pn2 pnl"><div><p class="leg"><span><i class="s1"></i>Nascimentos</span><span><i class="s2"></i>Mortes</span><span class="sub">cabeças por mês</span></p>${colunas(x.meses, [['nascimento', 'nascimentos', 's1'], ['morte', 'mortes', 's2']])}</div>
   <table><thead><tr><th>Categoria</th><th class="r">Nascimentos</th><th class="r">Mortes</th></tr></thead><tbody>${cs.map(c => `<tr><td>${esc(c.nome)}</td><td class="r">${z(x.cats[c.id].nascimento)}</td><td class="r">${z(x.cats[c.id].morte)}</td></tr>`).join('')}<tr class="tot"><td>Total</td><td class="r">${num(t.nascimento)}</td><td class="r">${num(t.morte)}</td></tr></tbody></table></div>` : '<p class="sub">Nenhum nascimento ou morte lançado neste período.</p>'}</section>
+  ${t.morte ? secMortes(d, x) : ''}
   <section><h2>Movimentações</h2>${t.trocas + t.mudancas ? `<div class="pn2 pnl"><div><p class="leg"><span class="sub">Mudanças de pasto e de retiro por mês</span></p>${colunas(x.meses, [['mov', 'movimentações', 's3']])}</div>
   <div><h3>Entre retiros</h3>${x.fluxos.length ? `<table><thead><tr><th>Saiu de</th><th>Foi para</th><th class="r">Vezes</th><th class="r">Cabeças</th></tr></thead><tbody>${x.fluxos.slice(0, 12).map(f => `<tr><td>${esc(nomeRet(d, f.de))}</td><td>${esc(nomeRet(d, f.para))}</td><td class="r">${num(f.vezes)}</td><td class="r">${num(f.cab)}</td></tr>`).join('')}</tbody></table>` : '<p class="sub">Nenhum gado mudou de retiro neste período.</p>'}</div></div>` : '<p class="sub">Nenhuma mudança de pasto ou de retiro neste período.</p>'}</section>
   <section><h2>Resumo por retiro</h2><div class="scroll"><table id="tPainel"><thead><tr><th>Retiro</th>${cols.map(([, n]) => `<th class="r">${n}</th>`).join('')}</tr></thead><tbody>${R.map(q => `<tr><td style="white-space:nowrap"><b>${esc(q.nome)}</b></td>${cols.map(([k]) => `<td class="r">${z(x.retiros[q.id][k])}${k === 'trocas' && x.retiros[q.id].trocas ? `<br><span class="sub">${cabs(x.retiros[q.id].trocasCab)}</span>` : ''}</td>`).join('')}</tr>`).join('')}${R.length > 1 ? `<tr class="tot"><td>Total</td>${cols.map(([k]) => `<td class="r">${num(t[k])}</td>`).join('')}</tr>` : ''}</tbody></table></div><p class="sub" style="margin-top:10px">Números em cabeças. Em Mudanças de pasto, quantas vezes o gado mudou e, embaixo, as cabeças somadas: o mesmo animal conta de novo a cada mudança. Saldo inicial, correção de quantidade e mudança de categoria não entram.</p></section></div>`;
@@ -261,7 +274,7 @@ function mov(d) {
 function livro(d) {
   const L = linhasLivro(d), pc = podeCorrigir(), muda = m => !m.origem || ve(d, m.origem);
   return `<div class="cab"><h2>${tem('livro') ? 'Livro de movimentos' : 'Meus lançamentos'}</h2><label for="tipoL" style="flex-basis:200px">Tipo<select id="tipoL"><option value="">Todos</option>${Object.entries(OPS).map(([v, o]) => `<option value="${v}"${ui.tipoL === v ? ' selected' : ''}>${o.curto}</option>`).join('')}</select></label>${dl ? '<button class="b" data-a="csvLivro">Baixar planilha</button>' : ''}</div>
-  ${L.length ? `<table class="stack" id="tLivro"><thead><tr><th>Data</th><th>Tipo</th><th>Pasto</th><th>Categorias e quantidades</th><th>Observação</th><th>Lançado por</th><th></th></tr></thead><tbody>${L.slice(0, ui.limite).map(m => `<tr><td>${dt(m.data)}</td><td>${esc(nomeOp(d, m))}</td><td><b>${esc(trajeto(d, m))}</b></td><td>${esc(itensTx(d, m))}${m.tipo === 'categoria' ? ' passou a ' + esc(cat(d, m.para)) : ''}</td><td>${esc([m.tipo === 'ajuste' ? m.motivo : '', m.obs].filter(Boolean).join('. '))}</td><td>${esc(m.autor || '')}${m.pendente ? '<span class="pend">Aguardando envio</span>' : ''}</td><td><div class="linhas"${pc && muda(m) ? '' : ' hidden'}><button class="b s" data-a="editar" data-v="${esc(m.id)}" aria-label="Editar movimento de ${dt(m.data)}">Editar</button><button class="b s x" data-a="excluir" data-v="${esc(m.id)}" aria-label="Excluir movimento de ${dt(m.data)}">Excluir</button></div></td></tr>`).join('')}</tbody></table>${mais(L.length)}` : '<p class="sub">Nenhum movimento lançado.</p>'}`;
+  ${L.length ? `<table class="stack" id="tLivro"><thead><tr><th>Data</th><th>Tipo</th><th>Pasto</th><th>Categorias e quantidades</th><th>Observação</th><th>Lançado por</th><th></th></tr></thead><tbody>${L.slice(0, ui.limite).map(m => `<tr><td>${dt(m.data)}</td><td>${esc(nomeOp(d, m))}</td><td><b>${esc(trajeto(d, m))}</b></td><td>${esc(itensTx(d, m))}${m.tipo === 'categoria' ? ' passou a ' + esc(cat(d, m.para)) : ''}</td><td>${esc([m.tipo === 'ajuste' ? m.motivo : '', txMorte(m), m.obs].filter(Boolean).join('. '))}</td><td>${esc(m.autor || '')}${m.pendente ? '<span class="pend">Aguardando envio</span>' : ''}</td><td><div class="linhas"${pc && muda(m) ? '' : ' hidden'}><button class="b s" data-a="editar" data-v="${esc(m.id)}" aria-label="Editar movimento de ${dt(m.data)}">Editar</button><button class="b s x" data-a="excluir" data-v="${esc(m.id)}" aria-label="Excluir movimento de ${dt(m.data)}">Excluir</button></div></td></tr>`).join('')}</tbody></table>${mais(L.length)}` : '<p class="sub">Nenhum movimento lançado.</p>'}`;
 }
 
 function cadastros(d) {
@@ -304,7 +317,7 @@ function solta() { document.body.append($('avisos')); return dlg; }
 const abre = () => { if (!dlg.open) dlg.showModal(); dlg.scrollTop = 0; };
 
 /* ---------- lançamento ---------- */
-function novoForm(op, x = {}) { const O = OPS[op]; aberto = null; form = { op, tipo: O.tipo, id: null, data: hoje(), origem: '', destino: '', paraRetiro: '', itens: {}, para: '', obs: '', ...x, motivo: O.motivo || x.motivo || (O.tipo === 'ajuste' ? 'Contagem' : '') }; formHTML(); abre(); }
+function novoForm(op, x = {}) { const O = OPS[op]; aberto = null; form = { op, tipo: O.tipo, id: null, data: hoje(), origem: '', destino: '', paraRetiro: '', itens: {}, para: '', obs: '', animal: '', causa: '', ...x, motivo: O.motivo || x.motivo || (O.tipo === 'ajuste' ? 'Contagem' : '') }; formHTML(); abre(); }
 // saldo disponível na data, sem contar o próprio lançamento em edição
 const semEste = d => ({ ...d, movs: d.movs.filter(m => m.id !== form.id) });
 const posicaoForm = d => M.calcular(semEste(d), form.data && form.data <= hoje() ? form.data : hoje());
@@ -340,7 +353,8 @@ function formHTML() {
   ${T === 'categoria' && o ? `<label for="fPara">Passa a ser<select id="fPara"><option value="">Escolha</option>${d.categorias.filter(c => !c.oculta || c.id === f.para).map(c => `<option value="${esc(c.id)}"${c.id === f.para ? ' selected' : ''}>${esc(c.nome)}</option>`).join('')}</select></label>` : ''}
   ${f.op === 'retiros' ? destinoRetiro(d, r, f, o) : f.op === 'pastos' ? `<label for="fDestino">Vai para o pasto<select id="fDestino">${opcoes(d, r, f.destino, e => e.p.id !== f.origem && e.status !== 'vedado' && mesmo(e), txDest)}</select></label>${sg.length ? `<div><p class="sub" style="margin-bottom:6px">Pastos prontos neste retiro:</p><div class="linhas">${sg.map(s => `<button type="button" class="b s" id="sg-${esc(s.id)}" data-a="dest" data-v="${esc(s.id)}">${esc(pas(d, s.id))}, ${s.descanso === null ? 'livre' : dias(s.descanso)}${s.cabe || !tem('lotacao') ? '' : ' (lotação alta)'}</button>`).join('')}</div></div>` : ''}` : ''}
   ${T === 'ajuste' ? `<label for="fMotivo">Motivo<select id="fMotivo">${M.AJUSTES.map(x => `<option${x === f.motivo ? ' selected' : ''}>${x}</option>`).join('')}</select></label>` : ''}
-  <label for="fObs">${f.op === 'morte' ? 'Causa ou observação (opcional)' : f.op === 'venda' ? 'Comprador ou observação (opcional)' : 'Observação (opcional)'}<input id="fObs" maxlength="200" value="${esc(f.obs)}"></label>
+  ${f.op === 'morte' ? `<label for="fAnimal">Número do animal<input id="fAnimal" maxlength="300" autocomplete="off" value="${esc(f.animal)}" aria-describedby="fAnimalTx"></label><p class="sub" id="fAnimalTx" style="margin-top:-8px">Mais de um animal: separe por vírgula, por exemplo 1203, 1210. Sem brinco: escreva s/n.</p>
+  <label for="fCausa">Causa da morte<input id="fCausa" maxlength="120" list="lCausas" autocomplete="off" value="${esc(f.causa)}"></label><datalist id="lCausas">${M.CAUSAS.map(c => `<option value="${esc(c)}">`).join('')}</datalist>${f.obs ? `<p class="sub">Observação antiga: ${esc(f.obs)}</p>` : ''}` : `<label for="fObs">${f.op === 'venda' ? 'Comprador ou observação (opcional)' : 'Observação (opcional)'}<input id="fObs" maxlength="200" value="${esc(f.obs)}"></label>`}
   <div class="prev" id="prev" hidden></div><p class="err" id="fErr" role="alert"></p>
   <div class="pe"><button type="button" class="b" data-a="fecha">Cancelar</button><button class="b p" id="bSalvar">Salvar</button></div></form>`;
   if (foco) $(foco)?.focus({ preventScroll: true });
@@ -388,6 +402,7 @@ function confere(m) {
   <div class="cfs">${m.origem ? bloco(nomes[0], o, fica) : ''}${T === 'transferencia' ? '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 12h17M14 5.500l6.500 6.500-6.500 6.500"/></svg>' : ''}${m.destino ? bloco(nomes[1], e, n, pas(d, m.destino)) : ''}</div>
   <table><thead><tr><th>Categoria</th>${m.datas ? '<th>Entrada</th>' : ''}${T === 'ajuste' ? '<th class="r">Estava</th><th class="r">Fica</th>' : '<th class="r">Quantidade</th>'}</tr></thead><tbody>${cs.map(c => `<tr><td>${esc(c.nome)}${T === 'categoria' ? ' passa a ' + esc(cat(d, m.para)) : ''}</td>${m.datas ? `<td>${dt(m.datas[c.id])}</td>` : ''}${T === 'ajuste' ? `<td class="r">${num(o.cab[c.id] || 0)}</td><td class="r"><b>${num((o.cab[c.id] || 0) + m.itens[c.id])}</b></td>` : `<td class="r"><b>${num(m.itens[c.id])}</b></td>`}</tr>`).join('')}${T !== 'ajuste' ? `<tr class="tot"><td>Total</td>${m.datas ? '<td></td>' : ''}<td class="r">${num(n)}</td></tr>` : ''}</tbody></table>
   ${ruins.length ? `<div class="prev"><b>Atenção</b>${ruins.join('')}</div>` : ''}
+  ${m.causa || m.animal ? `<p>${m.animal ? `Animal: <b>${esc(m.animal)}</b>. ` : ''}${m.causa ? `Causa da morte: <b>${esc(m.causa)}</b>.` : ''}</p>` : ''}
   ${T === 'ajuste' || m.obs ? `<p>${esc([T === 'ajuste' ? 'Motivo: ' + m.motivo : '', m.obs ? 'Observação: ' + m.obs : ''].filter(Boolean).join('. '))}</p>` : ''}
   <p class="err" id="fErr" role="alert"></p>
   <div class="pe fixo"><button class="b" data-a="refazer" id="bRefaz">Refazer</button><button class="b p" data-a="confirma" id="bOk">Confirmar</button></div></div>`;
@@ -398,7 +413,7 @@ async function salvaForm(F, certo) {
   // erro achado só na hora de confirmar (chegou dado novo): volta ao formulário com o aviso
   const erro = t => { if (certo && !$('fm')) formHTML(); $('fErr').textContent = t; $('fErr').scrollIntoView({ block: 'nearest' }); };
   const f = form, d = dados(), antigo = d.movs.find(m => m.id === f.id), T = f.tipo;
-  const m = { id: f.id || (f.novo = f.novo || novoId()), tipo: T, data: f.data, criadoEm: antigo?.criadoEm ?? Date.now(), obs: f.obs.trim(), itens: Object.fromEntries(Object.entries(f.itens).filter(([, q]) => q !== 0 && q !== null)), autor: antigo ? antigo.autor : G.perfil?.nome };
+  const m = { id: f.id || (f.novo = f.novo || novoId()), tipo: T, data: f.data, criadoEm: antigo?.criadoEm ?? Date.now(), obs: f.obs.trim(), animal: f.op === 'morte' ? f.animal.trim().replace(/\s*[,;]\s*/g, ', ').replace(/,\s*$/, '') : '', causa: f.op === 'morte' ? f.causa.trim() : '', itens: Object.fromEntries(Object.entries(f.itens).filter(([, q]) => q !== 0 && q !== null)), autor: antigo ? antigo.autor : G.perfil?.nome };
   if (T !== 'entrada') m.origem = f.origem; if (T === 'entrada' || T === 'transferencia') m.destino = f.destino;
   if (T !== 'transferencia' && T !== 'categoria') m.motivo = f.motivo; if (T === 'categoria') m.para = f.para;
   const abs = Object.values(f.itens);
@@ -418,6 +433,12 @@ async function salvaForm(F, certo) {
     m.datas = Object.fromEntries(Object.keys(m.itens).map(c => [c, f.datas?.[c] || f.data]));
   }
   const v = M.validar(d, m, hoje());
+  if (f.op === 'morte' && !v.campos.length) { // número de cada animal e a causa são obrigatórios
+    const n = M.soma(m.itens), k = numeros(m.animal).length;
+    if (!m.animal) { erro('Digite o número do animal que morreu. Sem brinco: escreva s/n.'); $('fAnimal')?.focus(); return; }
+    if (n && k !== n) { erro(`Você lançou ${cabs(n)} e digitou ${k === 1 ? '1 número' : num(k) + ' números'}. Digite o número de cada animal, separados por vírgula.`); $('fAnimal')?.focus(); return; }
+    if (!m.causa) { erro('Digite a causa da morte. Se não souber, escolha Desconhecida.'); $('fCausa')?.focus(); return; }
+  }
   for (const p of partes) { const w = M.validar(d, p, hoje()); v.campos.push(...w.campos.filter(x => !v.campos.includes(x))); v.saldo.push(...w.saldo); }
   if (T === 'transferencia' && m.origem && m.destino && (rd(m.origem) === rd(m.destino)) !== (f.op === 'pastos')) v.campos.push(f.op === 'pastos' ? 'Escolha um pasto do mesmo retiro.' : 'Escolha um pasto de outro retiro.');
   if (T === 'ajuste' && abs.some(q => !(q >= 0))) v.campos = ['As quantidades não podem ser negativas.'];
@@ -721,7 +742,7 @@ async function baixa(nome, linhas) {
 const dc = s => s ? s.slice(8, 10) + '/' + s.slice(5, 7) + '/' + s.slice(0, 4) : '';
 const tabPerm = (d, r) => [['Retiro', 'Pasto', 'Data da entrada', 'Data da saída', 'Dias', 'Categoria animal', 'Quantidade', 'Origem', 'Destino'], ...linhasPerm(d, r).flatMap(l => d.categorias.filter(c => l.cab[c.id]).map(c => [ret(d, l.retiro), pas(d, l.pasto), dc(l.entrada), dc(l.saida), diasPerm(l), c.nome, l.cab[c.id], veioDe(d, l), saiPara(d, l)]))];
 const tabPainel = (d, r) => { const x = resumoPainel(d, r), q = id => x.tempo.find(y => y.retiro === id); return [['Retiro', ...COLS.map(c => c[1]), 'Cabeças nas mudanças de pasto', 'Pasto há mais tempo com gado', 'Dias', 'Maior ocupação no período', 'Dias da maior ocupação'], ...d.retiros.filter(y => x.retiros[y.id]).map(y => { const v = x.retiros[y.id], a = q(y.id).agora[0], m = q(y.id).maior; return [y.nome, ...COLS.map(([k]) => v[k]), v.trocasCab, a ? pas(d, a.id) : '', a ? a.dias : '', m ? pas(d, m.id) : '', m ? m.dias : '']; })]; };
-const tabLivro = d => [['Data', 'Tipo', 'Origem', 'Destino', 'Categoria', 'Nova categoria', 'Quantidade', 'Motivo', 'Observação', 'Lançado por'], ...linhasLivro(d).flatMap(m => Object.entries(m.itens).map(([c, q]) => [dc(m.data), nomeOp(d, m), m.origem ? lado(d, m, 'origem') : '', m.destino ? lado(d, m, 'destino') : '', cat(d, c), m.para ? cat(d, m.para) : '', q, m.motivo || '', m.obs || '', m.autor || '']))];
+const tabLivro = d => [['Data', 'Tipo', 'Origem', 'Destino', 'Categoria', 'Nova categoria', 'Quantidade', 'Motivo', 'Número do animal', 'Causa da morte', 'Observação', 'Lançado por'], ...linhasLivro(d).flatMap(m => Object.entries(m.itens).map(([c, q]) => [dc(m.data), nomeOp(d, m), m.origem ? lado(d, m, 'origem') : '', m.destino ? lado(d, m, 'destino') : '', cat(d, c), m.para ? cat(d, m.para) : '', q, m.motivo || '', m.animal || '', m.causa || '', m.obs || '', m.autor || '']))];
 
 /* ---------- botão Sincronizar (topo do celular) ---------- */
 let girando = false;
@@ -797,6 +818,8 @@ dlg.addEventListener('input', e => {
     if (q === null && !t.validity.badInput) delete form.itens[t.dataset.q]; else form.itens[t.dataset.q] = t.validity.badInput ? NaN : q;
     $('fErr').textContent = ''; previa();
   } else if (t.id === 'fObs') form.obs = t.value;
+  else if (t.id === 'fAnimal') form.animal = t.value;
+  else if (t.id === 'fCausa') form.causa = t.value;
   lembra();
 });
 dlg.addEventListener('change', e => {
